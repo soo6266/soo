@@ -39,7 +39,7 @@ import {
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: DocumentScreenKey = 'quality';
+const ACTIVE_SCREEN: DocumentScreenKey = 'foundationSlabRebar';
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
