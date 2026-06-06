@@ -36,10 +36,11 @@ import {
   dxfTexts as beamRebarTexts,
   beamRebarScreenTitle,
 } from './src/beamRebarDxf';
+import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: ActiveScreenKey = 'qualityPhoto';
+const ACTIVE_SCREEN: ActiveScreenKey = 'beamRebarPhoto';
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
@@ -86,7 +87,7 @@ const SYMBOL_SPEC_X = 180;
 const SYMBOL_SECOND_INPUT_X = 235;
 
 type DocumentScreenKey = 'quality' | 'foundationRebar' | 'foundationSlabRebar' | 'wallRebar' | 'columnRebar' | 'beamRebar';
-type ActiveScreenKey = DocumentScreenKey | 'qualityPhoto';
+type ActiveScreenKey = DocumentScreenKey | 'qualityPhoto' | 'foundationRebarPhoto' | 'beamRebarPhoto';
 
 const DOCUMENT_SCREENS = {
   quality: {
@@ -203,7 +204,11 @@ function isRebarDocumentScreen(screenKey: DocumentScreenKey) {
 }
 
 function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentScreenKey {
-  return screenKey !== 'qualityPhoto';
+  return screenKey !== 'qualityPhoto' && screenKey !== 'foundationRebarPhoto' && screenKey !== 'beamRebarPhoto';
+}
+
+function shouldShowPhotoDocumentTable(screenKey: ActiveScreenKey) {
+  return screenKey !== 'foundationRebarPhoto' && screenKey !== 'beamRebarPhoto';
 }
 
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
@@ -1068,7 +1073,8 @@ export default function App() {
             strokeWidth={1}
           />
 
-          <G transform={DOCUMENT_TABLE_SCALE_TRANSFORM}>
+          {shouldShowPhotoDocumentTable(ACTIVE_SCREEN) ? (
+            <G transform={DOCUMENT_TABLE_SCALE_TRANSFORM}>
             {tablePolylines.map((polyline, index) => (
                 <Polygon
                   key={`table-polyline-${index}`}
@@ -1112,7 +1118,8 @@ export default function App() {
                   </SvgText>
                 );
               })}
-          </G>
+            </G>
+          ) : null}
 
           <CapsuleButton label="사진찍기" {...PHOTO_BUTTON} />
           <CapsuleButton label="홈" {...HOME_BUTTON} />
