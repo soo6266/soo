@@ -45,7 +45,7 @@ import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: ActiveScreenKey = 'boardSelect';
+const ACTIVE_SCREEN: ActiveScreenKey = 'siteSelect';
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
@@ -101,7 +101,8 @@ type PhotoScreenKey =
   | 'columnRebarPhoto'
   | 'beamRebarPhoto';
 type BoardSelectScreenKey = 'boardSelect';
-type ActiveScreenKey = DocumentScreenKey | PhotoScreenKey | BoardSelectScreenKey;
+type SiteSelectScreenKey = 'siteSelect';
+type ActiveScreenKey = DocumentScreenKey | PhotoScreenKey | BoardSelectScreenKey | SiteSelectScreenKey;
 
 const DOCUMENT_SCREENS = {
   quality: {
@@ -254,6 +255,13 @@ const BOARD_SELECT_BUTTONS = [
   '철근검측 - 기둥',
   '철근검측 - 보',
 ];
+const BOARD_SELECT_HOME_DIVIDER_Y = FOOTER_ACTION_BUTTON_TOP - 10;
+const SITE_SELECT_FILTER_BUTTON = {
+  x: 20,
+  y: BOARD_SELECT_TITLE_AREA_BOTTOM + 10,
+  width: 100,
+  height: 30,
+};
 
 const PHOTO_BUTTON = {
   x: (BOARD_WIDTH - 70) / 2,
@@ -297,8 +305,12 @@ function isBoardSelectScreenKey(screenKey: ActiveScreenKey): screenKey is BoardS
   return screenKey === 'boardSelect';
 }
 
+function isSiteSelectScreenKey(screenKey: ActiveScreenKey): screenKey is SiteSelectScreenKey {
+  return screenKey === 'siteSelect';
+}
+
 function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentScreenKey {
-  return !isPhotoScreenKey(screenKey) && !isBoardSelectScreenKey(screenKey);
+  return !isPhotoScreenKey(screenKey) && !isBoardSelectScreenKey(screenKey) && !isSiteSelectScreenKey(screenKey);
 }
 
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
@@ -1364,6 +1376,145 @@ export default function App() {
                 </G>
               );
             })}
+
+            <Line
+              x1={0}
+              y1={BOARD_SELECT_HOME_DIVIDER_Y}
+              x2={BOARD_WIDTH}
+              y2={BOARD_SELECT_HOME_DIVIDER_Y}
+              stroke="#000000"
+              strokeWidth={1}
+            />
+
+            {appShareButton ? (
+              <G>
+                <Rect
+                  x={appShareButton.x}
+                  y={FOOTER_ACTION_BUTTON_TOP}
+                  width={PRIMARY_ACTION_BUTTON_WIDTH}
+                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <SvgText
+                  x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="#000000"
+                  fontSize={16}
+                  fontWeight="700"
+                  textAnchor="middle"
+                  alignmentBaseline="central">
+                  홈
+                </SvgText>
+              </G>
+            ) : null}
+          </Svg>
+        </View>
+      </View>
+    );
+  }
+
+  if (ACTIVE_SCREEN === 'siteSelect') {
+    const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
+
+    return (
+      <View style={styles.qualityScreen}>
+        <StatusBar hidden />
+        <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet">
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect
+              x={0}
+              y={0}
+              width={BOARD_WIDTH}
+              height={BOARD_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Rect
+              x={0}
+              y={AD_AREA_TOP}
+              width={BOARD_WIDTH}
+              height={AD_AREA_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Line
+              x1={0}
+              y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
+              x2={BOARD_WIDTH}
+              y2={BOARD_SELECT_TITLE_AREA_BOTTOM}
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <SvgText
+              x={BOARD_WIDTH / 2}
+              y={BOARD_SELECT_TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={22}
+              fontWeight="700"
+              textAnchor="middle"
+              alignmentBaseline="central">
+              현장선택
+            </SvgText>
+            <SvgText
+              x={18.306}
+              y={documentY(66.305)}
+              fill="#000000"
+              fontSize={7.86}
+              textAnchor="start"
+              alignmentBaseline="central">
+              [광고영역 PLaceholder]
+            </SvgText>
+            <SvgText
+              x={18.306}
+              y={documentY(93.885)}
+              fill="#000000"
+              fontSize={7.86}
+              textAnchor="start"
+              alignmentBaseline="central">
+              Admob banner
+            </SvgText>
+            <G>
+              <Rect
+                x={SITE_SELECT_FILTER_BUTTON.x}
+                y={SITE_SELECT_FILTER_BUTTON.y}
+                width={SITE_SELECT_FILTER_BUTTON.width}
+                height={SITE_SELECT_FILTER_BUTTON.height}
+                rx={SITE_SELECT_FILTER_BUTTON.height / 2}
+                ry={SITE_SELECT_FILTER_BUTTON.height / 2}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={1}
+              />
+              <SvgText
+                x={SITE_SELECT_FILTER_BUTTON.x + SITE_SELECT_FILTER_BUTTON.width / 2}
+                y={SITE_SELECT_FILTER_BUTTON.y + SITE_SELECT_FILTER_BUTTON.height / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="700"
+                textAnchor="middle"
+                alignmentBaseline="central">
+                전체보기
+              </SvgText>
+            </G>
+            <Line
+              x1={0}
+              y1={BOARD_SELECT_HOME_DIVIDER_Y}
+              x2={BOARD_WIDTH}
+              y2={BOARD_SELECT_HOME_DIVIDER_Y}
+              stroke="#000000"
+              strokeWidth={1}
+            />
 
             {appShareButton ? (
               <G>
