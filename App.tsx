@@ -39,7 +39,7 @@ import {
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: DocumentScreenKey = 'foundationSlabRebar';
+const ACTIVE_SCREEN: ActiveScreenKey = 'qualityPhoto';
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
@@ -79,8 +79,14 @@ const FOOTER_ACTION_BUTTONS = [
   { key: 'app-share', label: '앱공유', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
   { key: 'remove-ad', label: 'AD제거', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
 ];
+const WALL_REBAR_ROW_Y = [139.571, 169.571, 194.571, 219.571, 244.571, 269.571, 294.571, 319.571];
+const WALL_REBAR_HORIZONTAL_SPLIT_Y = 294.571;
+const COMPACT_REBAR_ROW_Y = [139.571, 169.571, 194.571, 219.571, 244.571, 269.571, 294.571, 319.571];
+const SYMBOL_SPEC_X = 180;
+const SYMBOL_SECOND_INPUT_X = 235;
 
 type DocumentScreenKey = 'quality' | 'foundationRebar' | 'foundationSlabRebar' | 'wallRebar' | 'columnRebar' | 'beamRebar';
+type ActiveScreenKey = DocumentScreenKey | 'qualityPhoto';
 
 const DOCUMENT_SCREENS = {
   quality: {
@@ -196,8 +202,77 @@ function isRebarDocumentScreen(screenKey: DocumentScreenKey) {
   return screenKey !== 'quality';
 }
 
+function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentScreenKey {
+  return screenKey !== 'qualityPhoto';
+}
+
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
   return line.x1 === 290 && line.x2 === 290 && line.y1 === 229.571 && line.y2 === 199.571;
+}
+
+function isFoundationTypeRebarHiddenLine(line: { x1: number; y1: number; x2: number; y2: number }) {
+  const minY = Math.min(line.y1, line.y2);
+  const maxY = Math.max(line.y1, line.y2);
+
+  if (line.x1 !== line.x2) {
+    return false;
+  }
+
+  const mergedInputRows = [
+    { top: 199.571, bottom: 229.571, hiddenX: [235, 290] },
+    { top: 229.571, bottom: 259.571, hiddenX: [125, 180, 235, 290] },
+    { top: 259.571, bottom: 289.571, hiddenX: [125, 180, 235, 290] },
+  ];
+
+  return mergedInputRows.some((row) => (
+    minY <= row.top
+    && maxY >= row.bottom
+    && row.hiddenX.includes(line.x1)
+  ));
+}
+
+function isWallRebarHiddenLine(line: { x1: number; y1: number; x2: number; y2: number }) {
+  const minY = Math.min(line.y1, line.y2);
+  const maxY = Math.max(line.y1, line.y2);
+
+  if (line.x1 !== line.x2) {
+    return false;
+  }
+
+  const mergedInputRows = [
+    { top: 199.571, bottom: 229.571, hiddenX: [235, 290] },
+    { top: 229.571, bottom: 259.571, hiddenX: [125, 180, 235, 290] },
+    { top: 259.571, bottom: 289.571, hiddenX: [125, 180, 235, 290] },
+    { top: 289.571, bottom: 319.571, hiddenX: [125, 180, 235, 290] },
+  ];
+
+  return mergedInputRows.some((row) => (
+    minY <= row.top
+    && maxY >= row.bottom
+    && row.hiddenX.includes(line.x1)
+  ));
+}
+
+function isColumnTypeRebarHiddenLine(line: { x1: number; y1: number; x2: number; y2: number }) {
+  const minY = Math.min(line.y1, line.y2);
+  const maxY = Math.max(line.y1, line.y2);
+
+  if (line.x1 !== line.x2) {
+    return false;
+  }
+
+  const mergedInputRows = [
+    { top: 199.571, bottom: 229.571, hiddenX: [235, 290] },
+    { top: 229.571, bottom: 259.571, hiddenX: [125, 180, 235, 290] },
+    { top: 259.571, bottom: 289.571, hiddenX: [125, 180, 235, 290] },
+    { top: 289.571, bottom: 319.571, hiddenX: [125, 180, 235, 290] },
+  ];
+
+  return mergedInputRows.some((row) => (
+    minY <= row.top
+    && maxY >= row.bottom
+    && row.hiddenX.includes(line.x1)
+  ));
 }
 
 
@@ -205,8 +280,36 @@ function documentY(y: number) {
   return y + DOCUMENT_Y_OFFSET;
 }
 
+function compactRebarTableY(y: number) {
+  const originalRows = [139.571, 169.571, 199.571, 229.571, 259.571, 289.571, 319.571];
+
+  if (y < originalRows[0] || y > originalRows[originalRows.length - 1]) {
+    return y;
+  }
+
+  for (let index = 0; index < originalRows.length - 1; index += 1) {
+    const originalTop = originalRows[index];
+    const originalBottom = originalRows[index + 1];
+
+    if (y >= originalTop && y <= originalBottom) {
+      const progress = (y - originalTop) / (originalBottom - originalTop);
+      return COMPACT_REBAR_ROW_Y[index] + progress * (COMPACT_REBAR_ROW_Y[index + 1] - COMPACT_REBAR_ROW_Y[index]);
+    }
+  }
+
+  return y;
+}
+
+function documentTableY(y: number, screenKey: DocumentScreenKey) {
+  return documentY(
+    screenKey === 'wallRebar' || screenKey === 'columnRebar' || screenKey === 'beamRebar'
+      ? compactRebarTableY(y)
+      : y
+  );
+}
+
 function documentPointY(y: number, layer: string) {
-  return layer === '8' ? y : documentY(y);
+  return layer === '8' ? y : documentTableY(y, isDocumentScreenKey(ACTIVE_SCREEN) ? ACTIVE_SCREEN : 'quality');
 }
 
 function documentTextY(y: number, layer: string) {
@@ -226,28 +329,120 @@ function getDocumentTextLabel(text: string, screenTitle: string) {
 }
 
 
-function tableCellCenter(left: number, top: number, right: number, bottom: number) {
+function tableCellCenter(left: number, top: number, right: number, bottom: number, screenKey: DocumentScreenKey = 'quality') {
+  return {
+    x: (left + right) / 2,
+    y: documentTableY((top + bottom) / 2, screenKey),
+  };
+}
+
+function tableCellLeft(left: number, top: number, bottom: number, padding = 6, screenKey: DocumentScreenKey = 'quality') {
+  return {
+    x: left + padding,
+    y: documentTableY((top + bottom) / 2, screenKey),
+  };
+}
+
+function tableCellRight(right: number, top: number, bottom: number, padding = 6, screenKey: DocumentScreenKey = 'quality') {
+  return {
+    x: right - padding,
+    y: documentTableY((top + bottom) / 2, screenKey),
+  };
+}
+
+function wallCellCenter(left: number, top: number, right: number, bottom: number) {
   return {
     x: (left + right) / 2,
     y: documentY((top + bottom) / 2),
   };
 }
 
-function tableCellLeft(left: number, top: number, bottom: number, padding = 6) {
+function wallCellLeft(left: number, top: number, bottom: number, padding = 6) {
   return {
     x: left + padding,
     y: documentY((top + bottom) / 2),
   };
 }
 
-function tableCellRight(right: number, top: number, bottom: number, padding = 6) {
-  return {
-    x: right - padding,
-    y: documentY((top + bottom) / 2),
-  };
+function getFoundationRebarTableTexts(screenTitle: string): TableCellText[] {
+  return [
+    { key: 'site-label', label: '현장명', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 139.571, 70, 169.571) },
+    { key: 'site-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 139.571, 169.571) },
+    { key: 'work-label', label: '공  종', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 169.571, 70, 199.571) },
+    { key: 'work-name', label: screenTitle, fontSize: 16, anchor: 'start', ...tableCellLeft(70, 169.571, 199.571) },
+    { key: 'date', label: '26.26.03 수', fontSize: 16, anchor: 'middle', ...tableCellCenter(235, 169.571, 345, 199.571) },
+    { key: 'location-label', label: '위  치', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 199.571, 70, 229.571) },
+    { key: 'location-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 199.571, 229.571) },
+    { key: 'symbol-label', label: '부  호', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 229.571, 70, 259.571) },
+    { key: 'symbol-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 229.571, 259.571) },
+    { key: 'long-label', label: '장  변', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 259.571, 70, 289.571) },
+    { key: 'long-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 259.571, 289.571) },
+    { key: 'short-label', label: '단  변', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 289.571, 70, 319.571) },
+    { key: 'short-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 289.571, 319.571) },
+  ];
 }
 
-function getDocumentTableTexts(screenTitle: string, screenKey: DocumentScreenKey): TableCellText[] {
+function getFoundationSlabRebarTableTexts(screenTitle: string): TableCellText[] {
+  return [
+    { key: 'site-label', label: '현장명', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 139.571, 70, 169.571) },
+    { key: 'site-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 139.571, 169.571) },
+    { key: 'work-label', label: '공  종', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 169.571, 70, 199.571) },
+    { key: 'work-name', label: screenTitle, fontSize: 16, anchor: 'start', ...tableCellLeft(70, 169.571, 199.571) },
+    { key: 'date', label: '26.26.03 수', fontSize: 16, anchor: 'middle', ...tableCellCenter(235, 169.571, 345, 199.571) },
+    { key: 'location-label', label: '위  치', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 199.571, 70, 229.571) },
+    { key: 'location-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 199.571, 229.571) },
+    { key: 'symbol-label', label: '부  호', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 229.571, 70, 259.571) },
+    { key: 'symbol-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 229.571, 259.571) },
+    { key: 'long-label', label: '장  변', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 259.571, 70, 289.571) },
+    { key: 'long-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 259.571, 289.571) },
+    { key: 'short-label', label: '단  변', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 289.571, 70, 319.571) },
+    { key: 'short-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 289.571, 319.571) },
+  ];
+}
+
+function getWallRebarTableTexts(screenTitle: string): TableCellText[] {
+  return [
+    { key: 'site-label', label: '현장명', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 139.571, 70, 169.571) },
+    { key: 'site-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 139.571, 169.571) },
+    { key: 'work-label', label: '공  종', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 169.571, 70, 194.571) },
+    { key: 'work-name', label: screenTitle, fontSize: 16, anchor: 'start', ...wallCellLeft(70, 169.571, 194.571) },
+    { key: 'date', label: '26.26.03 수', fontSize: 16, anchor: 'middle', ...wallCellCenter(235, 169.571, 345, 194.571) },
+    { key: 'location-label', label: '위  치', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 194.571, 70, 219.571) },
+    { key: 'location-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 194.571, 219.571) },
+    { key: 'symbol-label', label: '부  호', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 219.571, 70, 244.571) },
+    { key: 'symbol-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 219.571, 244.571) },
+    { key: 'vertical-label', label: '수직근', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 244.571, 70, 269.571) },
+    { key: 'vertical-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 244.571, 269.571) },
+    { key: 'horizontal-label', label: '수평근', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 269.571, 70, 294.571) },
+    { key: 'horizontal-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 269.571, 294.571) },
+    { key: 'reinforcing-label', label: '보강근', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 294.571, 70, 319.571) },
+    { key: 'reinforcing-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 294.571, 319.571) },
+  ];
+}
+
+function getColumnTypeRebarTableTexts(screenTitle: string, labels: { main: string; second: string; third: string }): TableCellText[] {
+  return [
+    { key: 'site-label', label: '현장명', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 139.571, 70, 169.571) },
+    { key: 'site-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 139.571, 169.571) },
+    { key: 'work-label', label: '공  종', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 169.571, 70, 194.571) },
+    { key: 'work-name', label: screenTitle, fontSize: 16, anchor: 'start', ...wallCellLeft(70, 169.571, 194.571) },
+    { key: 'date', label: '26.26.03 수', fontSize: 16, anchor: 'middle', ...wallCellCenter(235, 169.571, 345, 194.571) },
+    { key: 'location-label', label: '위  치', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 194.571, 70, 219.571) },
+    { key: 'location-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 194.571, 219.571) },
+    { key: 'symbol-label', label: '부  호', fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 219.571, 70, 244.571) },
+    { key: 'symbol-input-a', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 219.571, 244.571) },
+    { key: 'symbol-spec', label: '규격', fontSize: 16, anchor: 'middle', ...wallCellCenter(SYMBOL_SPEC_X, 219.571, SYMBOL_SECOND_INPUT_X, 244.571) },
+    { key: 'symbol-input-b', label: '입력', fontSize: 16, anchor: 'middle', ...wallCellCenter(SYMBOL_SECOND_INPUT_X, 219.571, 345, 244.571) },
+    { key: 'main-label', label: labels.main, fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 244.571, 70, 269.571) },
+    { key: 'main-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 244.571, 269.571) },
+    { key: 'second-label', label: labels.second, fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 269.571, 70, 294.571) },
+    { key: 'second-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 269.571, 294.571) },
+    { key: 'third-label', label: labels.third, fontSize: 16, anchor: 'middle', ...wallCellCenter(15, 294.571, 70, 319.571) },
+    { key: 'third-input', label: '입력', fontSize: 16, anchor: 'start', ...wallCellLeft(70, 294.571, 319.571) },
+  ];
+}
+
+function getQualityTableTexts(screenTitle: string, screenKey: DocumentScreenKey): TableCellText[] {
   const metricLabels = [
     { key: 'concrete-temp', label: ['콘크리트', '온도(℃)'], left: 15, right: 70 },
     { key: 'air-temp', label: ['대기온도', '(℃)'], left: 70, right: 125 },
@@ -279,7 +474,7 @@ function getDocumentTableTexts(screenTitle: string, screenKey: DocumentScreenKey
       label: '회',
       fontSize: 16,
       anchor: 'start',
-      ...tableCellLeft(screenKey === 'quality' ? 290 : 290, 199.571, 229.571),
+      ...tableCellLeft(290, 199.571, 229.571),
     },
     ...metricLabels.map(({ key, label, left, right }) => ({
       key,
@@ -300,6 +495,37 @@ function getDocumentTableTexts(screenTitle: string, screenKey: DocumentScreenKey
   ];
 }
 
+function getDocumentTableTexts(screenTitle: string, screenKey: DocumentScreenKey): TableCellText[] {
+  if (screenKey === 'foundationRebar') {
+    return getFoundationRebarTableTexts(screenTitle);
+  }
+
+  if (screenKey === 'foundationSlabRebar') {
+    return getFoundationSlabRebarTableTexts(screenTitle);
+  }
+
+  if (screenKey === 'wallRebar') {
+    return getWallRebarTableTexts(screenTitle);
+  }
+
+  if (screenKey === 'columnRebar') {
+    return getColumnTypeRebarTableTexts(screenTitle, {
+      main: '주철근',
+      second: '띠철근',
+      third: '보조근',
+    });
+  }
+
+  if (screenKey === 'beamRebar') {
+    return getColumnTypeRebarTableTexts(screenTitle, {
+      main: '상부근',
+      second: '하부근',
+      third: '전단근',
+    });
+  }
+
+  return getQualityTableTexts(screenTitle, screenKey);
+}
 const tablePolylines = [
   { points: [[15, 139.571], [345, 139.571], [345, 319.571], [15, 319.571]] },
   { points: [[15, 139.571], [70, 139.571], [70, 169.571], [15, 169.571]] },
@@ -487,9 +713,10 @@ export default function App() {
   const { width, height } = useWindowDimensions();
   const qualityScale = width / BOARD_WIDTH;
   const scale = Math.min(width / BOARD_WIDTH, height / BOARD_HEIGHT);
-  const documentScreen = DOCUMENT_SCREENS[ACTIVE_SCREEN];
+  const activeDocumentScreen = isDocumentScreenKey(ACTIVE_SCREEN) ? ACTIVE_SCREEN : undefined;
+  const documentScreen = activeDocumentScreen ? DOCUMENT_SCREENS[activeDocumentScreen] : undefined;
 
-  if (documentScreen) {
+  if (documentScreen && activeDocumentScreen) {
     return (
       <View style={styles.qualityScreen}>
         <StatusBar hidden />
@@ -543,18 +770,98 @@ export default function App() {
                 return null;
               }
 
+              if (
+                (ACTIVE_SCREEN === 'foundationRebar' || ACTIVE_SCREEN === 'foundationSlabRebar')
+                && isFoundationTypeRebarHiddenLine(line)
+              ) {
+                return null;
+              }
+
+              if (ACTIVE_SCREEN === 'wallRebar' && isWallRebarHiddenLine(line)) {
+                return null;
+              }
+
+              if (
+                (ACTIVE_SCREEN === 'columnRebar' || ACTIVE_SCREEN === 'beamRebar')
+                && isColumnTypeRebarHiddenLine(line)
+              ) {
+                return null;
+              }
+
               return (
                 <Line
                   key={`quality-line-${index}`}
                   x1={line.x1}
-                  y1={documentY(line.y1)}
+                  y1={documentTableY(line.y1, activeDocumentScreen)}
                   x2={line.x2}
-                  y2={documentY(line.y2)}
+                  y2={documentTableY(line.y2, activeDocumentScreen)}
                   stroke="#000000"
                   strokeWidth={1}
                 />
               );
             })}
+
+            {ACTIVE_SCREEN === 'wallRebar' ? (
+              <>
+                <Rect
+                  x={15}
+                  y={documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
+                  width={55}
+                  height={documentY(319.571) - documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <Rect
+                  x={70}
+                  y={documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
+                  width={275}
+                  height={documentY(319.571) - documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+              </>
+            ) : null}
+
+            {ACTIVE_SCREEN === 'columnRebar' || ACTIVE_SCREEN === 'beamRebar' ? (
+              <>
+                <Line
+                  x1={SYMBOL_SPEC_X}
+                  y1={documentY(219.571)}
+                  x2={SYMBOL_SPEC_X}
+                  y2={documentY(244.571)}
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <Line
+                  x1={SYMBOL_SECOND_INPUT_X}
+                  y1={documentY(219.571)}
+                  x2={SYMBOL_SECOND_INPUT_X}
+                  y2={documentY(244.571)}
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <Rect
+                  x={15}
+                  y={documentY(294.571)}
+                  width={55}
+                  height={25}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <Rect
+                  x={70}
+                  y={documentY(294.571)}
+                  width={275}
+                  height={25}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+              </>
+            ) : null}
 
             <Rect
               x={0}
@@ -592,7 +899,7 @@ export default function App() {
                 </SvgText>
               ))}
 
-            {getDocumentTableTexts(documentScreen.title, ACTIVE_SCREEN).map((text) => (
+            {getDocumentTableTexts(documentScreen.title, activeDocumentScreen).map((text) => (
               <SvgText
                 key={`document-table-text-${text.key}`}
                 x={text.x}
@@ -649,7 +956,7 @@ export default function App() {
               </G>
             ))}
 
-            {isRebarDocumentScreen(ACTIVE_SCREEN)
+            {isRebarDocumentScreen(activeDocumentScreen)
               ? SYMBOL_ACTION_BUTTONS.map((button) => (
                   <G key={`symbol-action-${button.key}`}>
                     <Rect
