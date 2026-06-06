@@ -189,48 +189,8 @@ function getPolylineBounds(points: number[][]) {
   };
 }
 
-function isPrimaryActionCapsule(polyline: { points: number[][]; layer: string }) {
-  if (polyline.layer !== '2') {
-    return false;
-  }
 
-  const bounds = getPolylineBounds(polyline.points);
-  return bounds.minY > 330 && bounds.minY < 400;
-}
 
-function isPrimaryActionText(text: string) {
-  return text === '앨범보기' || text === '사진찍기' || text === '최근기록';
-}
-
-function isRecentImageArea(polyline: { layer: string }) {
-  return polyline.layer === '4';
-}
-
-function isShareCapsule(polyline: { points: number[][]; layer: string }) {
-  if (polyline.layer !== '2') {
-    return false;
-  }
-
-  const bounds = getPolylineBounds(polyline.points);
-  return bounds.minY > 630 && bounds.minY < 690;
-}
-
-function isShareText(text: string) {
-  return text === '사진공유' || text === '공유하기';
-}
-
-function isFooterActionCapsule(polyline: { points: number[][]; layer: string }) {
-  if (polyline.layer !== '2') {
-    return false;
-  }
-
-  const bounds = getPolylineBounds(polyline.points);
-  return bounds.minY > 690;
-}
-
-function isFooterActionText(text: string) {
-  return text === '안내사항' || text === '앱 공유' || text === '앱공유' || text === 'AD제거';
-}
 
 function isRebarDocumentScreen(screenKey: DocumentScreenKey) {
   return screenKey !== 'quality';
@@ -240,9 +200,6 @@ function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y
   return line.x1 === 290 && line.x2 === 290 && line.y1 === 229.571 && line.y2 === 199.571;
 }
 
-function isBoardTypeHintText(text: string) {
-  return text.startsWith('공종칸을 선택하면');
-}
 
 function documentY(y: number) {
   return y + DOCUMENT_Y_OFFSET;
@@ -268,9 +225,6 @@ function getDocumentTextLabel(text: string, screenTitle: string) {
   return text === '콘크리트 품질시험' ? screenTitle : text;
 }
 
-function isDocumentTableText(layer: string) {
-  return layer === '6';
-}
 
 function tableCellCenter(left: number, top: number, right: number, bottom: number) {
   return {
@@ -548,15 +502,6 @@ export default function App() {
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
 
             {documentScreen.polylines.map((polyline, index) => {
-              if (
-                isRecentImageArea(polyline)
-                || isPrimaryActionCapsule(polyline)
-                || isShareCapsule(polyline)
-                || isFooterActionCapsule(polyline)
-              ) {
-                return null;
-              }
-
               if (polyline.closed && polyline.layer === '2') {
                 const bounds = getPolylineBounds(
                   polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer)])
@@ -621,15 +566,7 @@ export default function App() {
               strokeWidth={1}
             />
 
-            {documentScreen.texts
-              .filter((text) => (
-                !isDocumentTableText(text.layer)
-                && !isPrimaryActionText(text.text)
-                && !isShareText(text.text)
-                && !isFooterActionText(text.text)
-                && !(ACTIVE_SCREEN === 'quality' && isBoardTypeHintText(text.text))
-              ))
-              .map((text, index) => (
+            {documentScreen.texts.map((text, index) => (
                 <SvgText
                   key={`quality-text-${index}`}
                   x={
