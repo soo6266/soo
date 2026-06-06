@@ -210,6 +210,31 @@ const DOCUMENT_TABLE_SCALE_ORIGIN = {
   y: DOCUMENT_TABLE.y + DOCUMENT_TABLE.height + DOCUMENT_TABLE_OFFSET.y,
 };
 const DOCUMENT_TABLE_SCALE_TRANSFORM = `translate(${DOCUMENT_TABLE_SCALE_ORIGIN.x}, ${DOCUMENT_TABLE_SCALE_ORIGIN.y}) scale(${DOCUMENT_TABLE_SCALE}) translate(${-DOCUMENT_TABLE_SCALE_ORIGIN.x}, ${-DOCUMENT_TABLE_SCALE_ORIGIN.y})`;
+const FOUNDATION_REBAR_PHOTO_TABLE_SCALE = 0.5;
+const FOUNDATION_REBAR_PHOTO_TABLE_LEFT = CAMERA_AREA.x + 5;
+const FOUNDATION_REBAR_PHOTO_TABLE_BOTTOM = CAMERA_AREA.y + CAMERA_AREA.height - 5;
+const FOUNDATION_REBAR_PHOTO_TABLE_SOURCE_LEFT = DOCUMENT_TABLE.x;
+const FOUNDATION_REBAR_PHOTO_TABLE_SOURCE_BOTTOM = DOCUMENT_TABLE_BOTTOM_Y;
+const FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE = 0.5;
+const FOUNDATION_SLAB_REBAR_PHOTO_TABLE_LEFT = CAMERA_AREA.x + 5;
+const FOUNDATION_SLAB_REBAR_PHOTO_TABLE_BOTTOM = CAMERA_AREA.y + CAMERA_AREA.height - 5;
+const FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SOURCE_LEFT = DOCUMENT_TABLE.x;
+const FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SOURCE_BOTTOM = DOCUMENT_TABLE_BOTTOM_Y;
+const WALL_REBAR_PHOTO_TABLE_SCALE = 0.5;
+const WALL_REBAR_PHOTO_TABLE_LEFT = CAMERA_AREA.x + 5;
+const WALL_REBAR_PHOTO_TABLE_BOTTOM = CAMERA_AREA.y + CAMERA_AREA.height - 5;
+const WALL_REBAR_PHOTO_TABLE_SOURCE_LEFT = DOCUMENT_TABLE.x;
+const WALL_REBAR_PHOTO_TABLE_SOURCE_BOTTOM = DOCUMENT_TABLE_BOTTOM_Y;
+const COLUMN_REBAR_PHOTO_TABLE_SCALE = 0.5;
+const COLUMN_REBAR_PHOTO_TABLE_LEFT = CAMERA_AREA.x + 5;
+const COLUMN_REBAR_PHOTO_TABLE_BOTTOM = CAMERA_AREA.y + CAMERA_AREA.height - 5;
+const COLUMN_REBAR_PHOTO_TABLE_SOURCE_LEFT = DOCUMENT_TABLE.x;
+const COLUMN_REBAR_PHOTO_TABLE_SOURCE_BOTTOM = DOCUMENT_TABLE_BOTTOM_Y;
+const BEAM_REBAR_PHOTO_TABLE_SCALE = 0.5;
+const BEAM_REBAR_PHOTO_TABLE_LEFT = CAMERA_AREA.x + 5;
+const BEAM_REBAR_PHOTO_TABLE_BOTTOM = CAMERA_AREA.y + CAMERA_AREA.height - 5;
+const BEAM_REBAR_PHOTO_TABLE_SOURCE_LEFT = DOCUMENT_TABLE.x;
+const BEAM_REBAR_PHOTO_TABLE_SOURCE_BOTTOM = DOCUMENT_TABLE_BOTTOM_Y;
 
 const PHOTO_BUTTON = {
   x: (BOARD_WIDTH - 70) / 2,
@@ -778,6 +803,437 @@ function getTableTextSize(text: TableText) {
   return 16;
 }
 
+function foundationRebarPhotoTableX(x: number) {
+  return FOUNDATION_REBAR_PHOTO_TABLE_LEFT
+    + (x - FOUNDATION_REBAR_PHOTO_TABLE_SOURCE_LEFT) * FOUNDATION_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function foundationRebarPhotoTableY(y: number) {
+  return FOUNDATION_REBAR_PHOTO_TABLE_BOTTOM
+    + (y - FOUNDATION_REBAR_PHOTO_TABLE_SOURCE_BOTTOM) * FOUNDATION_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function foundationRebarPhotoTableDocumentY(y: number) {
+  return foundationRebarPhotoTableY(documentTableY(y, 'foundationRebar'));
+}
+
+function isWorkTypeTrianglePolyline(polyline: { points: number[][]; layer: string }) {
+  return polyline.layer === '6'
+    && polyline.points.length === 3
+    && polyline.points.some(([x, y]) => x === 216.669 && y === 192.815)
+    && polyline.points.some(([x, y]) => x === 225.834 && y === 176.939)
+    && polyline.points.some(([x, y]) => x === 207.503 && y === 176.939);
+}
+
+function FoundationRebarPhotoDocumentTable() {
+  const photoTablePolylines = foundationRebarPolylines.filter((polyline) => (
+    polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
+  ));
+  const photoTableLines = getDocumentLines('foundationRebar', foundationRebarLines);
+  const photoTableTexts = getFoundationRebarTableTexts(foundationRebarScreenTitle);
+
+  return (
+    <G>
+      {photoTablePolylines.map((polyline, index) => (
+        <Polygon
+          key={`foundation-rebar-photo-polyline-${index}`}
+          points={polyline.points
+            .map(([x, y]) => `${foundationRebarPhotoTableX(x)},${foundationRebarPhotoTableDocumentY(y)}`)
+            .join(' ')}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {photoTableLines.map((line, index) => (
+        <Line
+          key={`foundation-rebar-photo-line-${index}`}
+          x1={foundationRebarPhotoTableX(line.x1)}
+          y1={foundationRebarPhotoTableDocumentY(line.y1)}
+          x2={foundationRebarPhotoTableX(line.x2)}
+          y2={foundationRebarPhotoTableDocumentY(line.y2)}
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {photoTableTexts.map((text) => (
+        <SvgText
+          key={`foundation-rebar-photo-text-${text.key}`}
+          x={foundationRebarPhotoTableX(text.x)}
+          y={foundationRebarPhotoTableY(text.y)}
+          fill="#000000"
+          fontSize={text.fontSize * FOUNDATION_REBAR_PHOTO_TABLE_SCALE}
+          fontWeight="700"
+          textAnchor={text.anchor}
+          alignmentBaseline="central">
+          {text.label}
+        </SvgText>
+      ))}
+    </G>
+  );
+}
+
+function foundationSlabRebarPhotoTableX(x: number) {
+  return FOUNDATION_SLAB_REBAR_PHOTO_TABLE_LEFT
+    + (x - FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SOURCE_LEFT) * FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function foundationSlabRebarPhotoTableY(y: number) {
+  return FOUNDATION_SLAB_REBAR_PHOTO_TABLE_BOTTOM
+    + (y - FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SOURCE_BOTTOM) * FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function foundationSlabRebarPhotoTableDocumentY(y: number) {
+  return foundationSlabRebarPhotoTableY(documentTableY(y, 'foundationSlabRebar'));
+}
+
+function FoundationSlabRebarPhotoDocumentTable() {
+  const photoTablePolylines = foundationSlabRebarPolylines.filter((polyline) => (
+    polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
+  ));
+  const photoTableLines = getDocumentLines('foundationSlabRebar', foundationSlabRebarLines);
+  const photoTableTexts = getFoundationSlabRebarTableTexts(foundationSlabRebarScreenTitle);
+
+  return (
+    <G>
+      {photoTablePolylines.map((polyline, index) => (
+        <Polygon
+          key={`foundation-slab-rebar-photo-polyline-${index}`}
+          points={polyline.points
+            .map(([x, y]) => `${foundationSlabRebarPhotoTableX(x)},${foundationSlabRebarPhotoTableDocumentY(y)}`)
+            .join(' ')}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {photoTableLines.map((line, index) => (
+        <Line
+          key={`foundation-slab-rebar-photo-line-${index}`}
+          x1={foundationSlabRebarPhotoTableX(line.x1)}
+          y1={foundationSlabRebarPhotoTableDocumentY(line.y1)}
+          x2={foundationSlabRebarPhotoTableX(line.x2)}
+          y2={foundationSlabRebarPhotoTableDocumentY(line.y2)}
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {photoTableTexts.map((text) => (
+        <SvgText
+          key={`foundation-slab-rebar-photo-text-${text.key}`}
+          x={foundationSlabRebarPhotoTableX(text.x)}
+          y={foundationSlabRebarPhotoTableY(text.y)}
+          fill="#000000"
+          fontSize={text.fontSize * FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE}
+          fontWeight="700"
+          textAnchor={text.anchor}
+          alignmentBaseline="central">
+          {text.label}
+        </SvgText>
+      ))}
+    </G>
+  );
+}
+
+function wallRebarPhotoTableX(x: number) {
+  return WALL_REBAR_PHOTO_TABLE_LEFT
+    + (x - WALL_REBAR_PHOTO_TABLE_SOURCE_LEFT) * WALL_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function wallRebarPhotoTableY(y: number) {
+  return WALL_REBAR_PHOTO_TABLE_BOTTOM
+    + (y - WALL_REBAR_PHOTO_TABLE_SOURCE_BOTTOM) * WALL_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function wallRebarPhotoTableDocumentY(y: number) {
+  return wallRebarPhotoTableY(documentTableY(y, 'wallRebar'));
+}
+
+function WallRebarPhotoDocumentTable() {
+  const photoTablePolylines = wallRebarPolylines.filter((polyline) => (
+    polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
+  ));
+  const photoTableLines = getDocumentLines('wallRebar', wallRebarLines);
+  const photoTableTexts = getWallRebarTableTexts(wallRebarScreenTitle);
+  const reinforcingTop = documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y);
+  const reinforcingBottom = documentY(319.571);
+
+  return (
+    <G>
+      {photoTablePolylines.map((polyline, index) => (
+        <Polygon
+          key={`wall-rebar-photo-polyline-${index}`}
+          points={polyline.points
+            .map(([x, y]) => `${wallRebarPhotoTableX(x)},${wallRebarPhotoTableDocumentY(y)}`)
+            .join(' ')}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {photoTableLines.map((line, index) => (
+        <Line
+          key={`wall-rebar-photo-line-${index}`}
+          x1={wallRebarPhotoTableX(line.x1)}
+          y1={wallRebarPhotoTableDocumentY(line.y1)}
+          x2={wallRebarPhotoTableX(line.x2)}
+          y2={wallRebarPhotoTableDocumentY(line.y2)}
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      <Rect
+        x={wallRebarPhotoTableX(15)}
+        y={wallRebarPhotoTableY(reinforcingTop)}
+        width={(70 - 15) * WALL_REBAR_PHOTO_TABLE_SCALE}
+        height={(reinforcingBottom - reinforcingTop) * WALL_REBAR_PHOTO_TABLE_SCALE}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+      <Rect
+        x={wallRebarPhotoTableX(70)}
+        y={wallRebarPhotoTableY(reinforcingTop)}
+        width={(345 - 70) * WALL_REBAR_PHOTO_TABLE_SCALE}
+        height={(reinforcingBottom - reinforcingTop) * WALL_REBAR_PHOTO_TABLE_SCALE}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+
+      {photoTableTexts.map((text) => (
+        <SvgText
+          key={`wall-rebar-photo-text-${text.key}`}
+          x={wallRebarPhotoTableX(text.x)}
+          y={wallRebarPhotoTableY(text.y)}
+          fill="#000000"
+          fontSize={text.fontSize * WALL_REBAR_PHOTO_TABLE_SCALE}
+          fontWeight="700"
+          textAnchor={text.anchor}
+          alignmentBaseline="central">
+          {text.label}
+        </SvgText>
+      ))}
+    </G>
+  );
+}
+
+function columnRebarPhotoTableX(x: number) {
+  return COLUMN_REBAR_PHOTO_TABLE_LEFT
+    + (x - COLUMN_REBAR_PHOTO_TABLE_SOURCE_LEFT) * COLUMN_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function columnRebarPhotoTableY(y: number) {
+  return COLUMN_REBAR_PHOTO_TABLE_BOTTOM
+    + (y - COLUMN_REBAR_PHOTO_TABLE_SOURCE_BOTTOM) * COLUMN_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function columnRebarPhotoTableDocumentY(y: number) {
+  return columnRebarPhotoTableY(documentTableY(y, 'columnRebar'));
+}
+
+function ColumnRebarPhotoDocumentTable() {
+  const photoTablePolylines = columnRebarPolylines.filter((polyline) => (
+    polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
+  ));
+  const photoTableLines = getDocumentLines('columnRebar', columnRebarLines);
+  const photoTableTexts = getColumnTypeRebarTableTexts(columnRebarScreenTitle, {
+    main: '주철근',
+    second: '띠철근',
+    third: '보조근',
+  });
+  const bottomRowTop = documentY(294.571);
+  const bottomRowBottom = documentY(319.571);
+
+  return (
+    <G>
+      {photoTablePolylines.map((polyline, index) => (
+        <Polygon
+          key={`column-rebar-photo-polyline-${index}`}
+          points={polyline.points
+            .map(([x, y]) => `${columnRebarPhotoTableX(x)},${columnRebarPhotoTableDocumentY(y)}`)
+            .join(' ')}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {photoTableLines.map((line, index) => (
+        <Line
+          key={`column-rebar-photo-line-${index}`}
+          x1={columnRebarPhotoTableX(line.x1)}
+          y1={columnRebarPhotoTableDocumentY(line.y1)}
+          x2={columnRebarPhotoTableX(line.x2)}
+          y2={columnRebarPhotoTableDocumentY(line.y2)}
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      <Line
+        x1={columnRebarPhotoTableX(SYMBOL_SPEC_X)}
+        y1={columnRebarPhotoTableY(documentY(219.571))}
+        x2={columnRebarPhotoTableX(SYMBOL_SPEC_X)}
+        y2={columnRebarPhotoTableY(documentY(244.571))}
+        stroke="#000000"
+        strokeWidth={1}
+      />
+      <Line
+        x1={columnRebarPhotoTableX(SYMBOL_SECOND_INPUT_X)}
+        y1={columnRebarPhotoTableY(documentY(219.571))}
+        x2={columnRebarPhotoTableX(SYMBOL_SECOND_INPUT_X)}
+        y2={columnRebarPhotoTableY(documentY(244.571))}
+        stroke="#000000"
+        strokeWidth={1}
+      />
+      <Rect
+        x={columnRebarPhotoTableX(15)}
+        y={columnRebarPhotoTableY(bottomRowTop)}
+        width={(70 - 15) * COLUMN_REBAR_PHOTO_TABLE_SCALE}
+        height={(bottomRowBottom - bottomRowTop) * COLUMN_REBAR_PHOTO_TABLE_SCALE}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+      <Rect
+        x={columnRebarPhotoTableX(70)}
+        y={columnRebarPhotoTableY(bottomRowTop)}
+        width={(345 - 70) * COLUMN_REBAR_PHOTO_TABLE_SCALE}
+        height={(bottomRowBottom - bottomRowTop) * COLUMN_REBAR_PHOTO_TABLE_SCALE}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+
+      {photoTableTexts.map((text) => (
+        <SvgText
+          key={`column-rebar-photo-text-${text.key}`}
+          x={columnRebarPhotoTableX(text.x)}
+          y={columnRebarPhotoTableY(text.y)}
+          fill="#000000"
+          fontSize={text.fontSize * COLUMN_REBAR_PHOTO_TABLE_SCALE}
+          fontWeight="700"
+          textAnchor={text.anchor}
+          alignmentBaseline="central">
+          {text.label}
+        </SvgText>
+      ))}
+    </G>
+  );
+}
+
+function beamRebarPhotoTableX(x: number) {
+  return BEAM_REBAR_PHOTO_TABLE_LEFT
+    + (x - BEAM_REBAR_PHOTO_TABLE_SOURCE_LEFT) * BEAM_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function beamRebarPhotoTableY(y: number) {
+  return BEAM_REBAR_PHOTO_TABLE_BOTTOM
+    + (y - BEAM_REBAR_PHOTO_TABLE_SOURCE_BOTTOM) * BEAM_REBAR_PHOTO_TABLE_SCALE;
+}
+
+function beamRebarPhotoTableDocumentY(y: number) {
+  return beamRebarPhotoTableY(documentTableY(y, 'beamRebar'));
+}
+
+function BeamRebarPhotoDocumentTable() {
+  const photoTablePolylines = beamRebarPolylines.filter((polyline) => (
+    polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
+  ));
+  const photoTableLines = getDocumentLines('beamRebar', beamRebarLines);
+  const photoTableTexts = getColumnTypeRebarTableTexts(beamRebarScreenTitle, {
+    main: '상부근',
+    second: '하부근',
+    third: '전단근',
+  });
+  const bottomRowTop = documentY(294.571);
+  const bottomRowBottom = documentY(319.571);
+
+  return (
+    <G>
+      {photoTablePolylines.map((polyline, index) => (
+        <Polygon
+          key={`beam-rebar-photo-polyline-${index}`}
+          points={polyline.points
+            .map(([x, y]) => `${beamRebarPhotoTableX(x)},${beamRebarPhotoTableDocumentY(y)}`)
+            .join(' ')}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {photoTableLines.map((line, index) => (
+        <Line
+          key={`beam-rebar-photo-line-${index}`}
+          x1={beamRebarPhotoTableX(line.x1)}
+          y1={beamRebarPhotoTableDocumentY(line.y1)}
+          x2={beamRebarPhotoTableX(line.x2)}
+          y2={beamRebarPhotoTableDocumentY(line.y2)}
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      <Line
+        x1={beamRebarPhotoTableX(SYMBOL_SPEC_X)}
+        y1={beamRebarPhotoTableY(documentY(219.571))}
+        x2={beamRebarPhotoTableX(SYMBOL_SPEC_X)}
+        y2={beamRebarPhotoTableY(documentY(244.571))}
+        stroke="#000000"
+        strokeWidth={1}
+      />
+      <Line
+        x1={beamRebarPhotoTableX(SYMBOL_SECOND_INPUT_X)}
+        y1={beamRebarPhotoTableY(documentY(219.571))}
+        x2={beamRebarPhotoTableX(SYMBOL_SECOND_INPUT_X)}
+        y2={beamRebarPhotoTableY(documentY(244.571))}
+        stroke="#000000"
+        strokeWidth={1}
+      />
+      <Rect
+        x={beamRebarPhotoTableX(15)}
+        y={beamRebarPhotoTableY(bottomRowTop)}
+        width={(70 - 15) * BEAM_REBAR_PHOTO_TABLE_SCALE}
+        height={(bottomRowBottom - bottomRowTop) * BEAM_REBAR_PHOTO_TABLE_SCALE}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+      <Rect
+        x={beamRebarPhotoTableX(70)}
+        y={beamRebarPhotoTableY(bottomRowTop)}
+        width={(345 - 70) * BEAM_REBAR_PHOTO_TABLE_SCALE}
+        height={(bottomRowBottom - bottomRowTop) * BEAM_REBAR_PHOTO_TABLE_SCALE}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+
+      {photoTableTexts.map((text) => (
+        <SvgText
+          key={`beam-rebar-photo-text-${text.key}`}
+          x={beamRebarPhotoTableX(text.x)}
+          y={beamRebarPhotoTableY(text.y)}
+          fill="#000000"
+          fontSize={text.fontSize * BEAM_REBAR_PHOTO_TABLE_SCALE}
+          fontWeight="700"
+          textAnchor={text.anchor}
+          alignmentBaseline="central">
+          {text.label}
+        </SvgText>
+      ))}
+    </G>
+  );
+}
+
 export default function App() {
   const { width, height } = useWindowDimensions();
   const qualityScale = width / BOARD_WIDTH;
@@ -1163,6 +1619,12 @@ export default function App() {
               })}
             </G>
           ) : null}
+
+          {ACTIVE_SCREEN === 'foundationRebarPhoto' ? <FoundationRebarPhotoDocumentTable /> : null}
+          {ACTIVE_SCREEN === 'foundationSlabRebarPhoto' ? <FoundationSlabRebarPhotoDocumentTable /> : null}
+          {ACTIVE_SCREEN === 'wallRebarPhoto' ? <WallRebarPhotoDocumentTable /> : null}
+          {ACTIVE_SCREEN === 'columnRebarPhoto' ? <ColumnRebarPhotoDocumentTable /> : null}
+          {ACTIVE_SCREEN === 'beamRebarPhoto' ? <BeamRebarPhotoDocumentTable /> : null}
 
           <CapsuleButton label="사진찍기" {...PHOTO_BUTTON} />
           <CapsuleButton label="홈" {...HOME_BUTTON} />
