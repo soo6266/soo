@@ -145,6 +145,8 @@ type TableCellText = {
   anchor: 'start' | 'middle' | 'end';
 };
 
+type DxfLine = typeof qualityLines[number];
+
 const CAMERA_AREA = {
   x: 0,
   y: (BOARD_HEIGHT - 270) / 2,
@@ -207,15 +209,11 @@ function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentS
   return screenKey !== 'qualityPhoto' && screenKey !== 'foundationRebarPhoto' && screenKey !== 'beamRebarPhoto';
 }
 
-function shouldShowPhotoDocumentTable(screenKey: ActiveScreenKey) {
-  return screenKey !== 'foundationRebarPhoto' && screenKey !== 'beamRebarPhoto';
-}
-
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
   return line.x1 === 290 && line.x2 === 290 && line.y1 === 229.571 && line.y2 === 199.571;
 }
 
-function isFoundationTypeRebarHiddenLine(line: { x1: number; y1: number; x2: number; y2: number }) {
+function isFoundationTypeRebarExcludedLine(line: { x1: number; y1: number; x2: number; y2: number }) {
   const minY = Math.min(line.y1, line.y2);
   const maxY = Math.max(line.y1, line.y2);
 
@@ -236,7 +234,7 @@ function isFoundationTypeRebarHiddenLine(line: { x1: number; y1: number; x2: num
   ));
 }
 
-function isWallRebarHiddenLine(line: { x1: number; y1: number; x2: number; y2: number }) {
+function isWallRebarExcludedLine(line: { x1: number; y1: number; x2: number; y2: number }) {
   const minY = Math.min(line.y1, line.y2);
   const maxY = Math.max(line.y1, line.y2);
 
@@ -258,7 +256,7 @@ function isWallRebarHiddenLine(line: { x1: number; y1: number; x2: number; y2: n
   ));
 }
 
-function isColumnTypeRebarHiddenLine(line: { x1: number; y1: number; x2: number; y2: number }) {
+function isColumnTypeRebarExcludedLine(line: { x1: number; y1: number; x2: number; y2: number }) {
   const minY = Math.min(line.y1, line.y2);
   const maxY = Math.max(line.y1, line.y2);
 
@@ -278,6 +276,26 @@ function isColumnTypeRebarHiddenLine(line: { x1: number; y1: number; x2: number;
     && maxY >= row.bottom
     && row.hiddenX.includes(line.x1)
   ));
+}
+
+function getDocumentLines(screenKey: DocumentScreenKey, lines: DxfLine[]) {
+  if (screenKey === 'quality') {
+    return lines.filter((line) => !isQualityCountDividerLine(line));
+  }
+
+  if (screenKey === 'foundationRebar' || screenKey === 'foundationSlabRebar') {
+    return lines.filter((line) => !isFoundationTypeRebarExcludedLine(line));
+  }
+
+  if (screenKey === 'wallRebar') {
+    return lines.filter((line) => !isWallRebarExcludedLine(line));
+  }
+
+  if (screenKey === 'columnRebar' || screenKey === 'beamRebar') {
+    return lines.filter((line) => !isColumnTypeRebarExcludedLine(line));
+  }
+
+  return lines;
 }
 
 
@@ -720,6 +738,9 @@ export default function App() {
   const scale = Math.min(width / BOARD_WIDTH, height / BOARD_HEIGHT);
   const activeDocumentScreen = isDocumentScreenKey(ACTIVE_SCREEN) ? ACTIVE_SCREEN : undefined;
   const documentScreen = activeDocumentScreen ? DOCUMENT_SCREENS[activeDocumentScreen] : undefined;
+  const documentLines = activeDocumentScreen && documentScreen
+    ? getDocumentLines(activeDocumentScreen, documentScreen.lines)
+    : [];
 
   if (documentScreen && activeDocumentScreen) {
     return (
@@ -770,41 +791,17 @@ export default function App() {
               );
             })}
 
-            {documentScreen.lines.map((line, index) => {
-              if (ACTIVE_SCREEN === 'quality' && isQualityCountDividerLine(line)) {
-                return null;
-              }
-
-              if (
-                (ACTIVE_SCREEN === 'foundationRebar' || ACTIVE_SCREEN === 'foundationSlabRebar')
-                && isFoundationTypeRebarHiddenLine(line)
-              ) {
-                return null;
-              }
-
-              if (ACTIVE_SCREEN === 'wallRebar' && isWallRebarHiddenLine(line)) {
-                return null;
-              }
-
-              if (
-                (ACTIVE_SCREEN === 'columnRebar' || ACTIVE_SCREEN === 'beamRebar')
-                && isColumnTypeRebarHiddenLine(line)
-              ) {
-                return null;
-              }
-
-              return (
-                <Line
-                  key={`quality-line-${index}`}
-                  x1={line.x1}
-                  y1={documentTableY(line.y1, activeDocumentScreen)}
-                  x2={line.x2}
-                  y2={documentTableY(line.y2, activeDocumentScreen)}
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
-              );
-            })}
+            {documentLines.map((line, index) => (
+              <Line
+                key={`quality-line-${index}`}
+                x1={line.x1}
+                y1={documentTableY(line.y1, activeDocumentScreen)}
+                x2={line.x2}
+                y2={documentTableY(line.y2, activeDocumentScreen)}
+                stroke="#000000"
+                strokeWidth={1}
+              />
+            ))}
 
             {ACTIVE_SCREEN === 'wallRebar' ? (
               <>
@@ -1073,9 +1070,9 @@ export default function App() {
             strokeWidth={1}
           />
 
-          {shouldShowPhotoDocumentTable(ACTIVE_SCREEN) ? (
+          {ACTIVE_SCREEN === 'qualityPhoto' ? (
             <G transform={DOCUMENT_TABLE_SCALE_TRANSFORM}>
-            {tablePolylines.map((polyline, index) => (
+              {tablePolylines.map((polyline, index) => (
                 <Polygon
                   key={`table-polyline-${index}`}
                   points={polyline.points
@@ -1087,7 +1084,7 @@ export default function App() {
                 />
               ))}
 
-            {tableLines.map((line, index) => (
+              {tableLines.map((line, index) => (
                 <Line
                   key={`table-line-${index}`}
                   x1={moveTableX(line.x1)}
@@ -1099,7 +1096,7 @@ export default function App() {
                 />
               ))}
 
-            {tableTexts.map((text, index) => {
+              {tableTexts.map((text, index) => {
                 const placement = getTableTextPlacement(text);
 
                 return (
