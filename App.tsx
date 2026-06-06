@@ -22,6 +22,17 @@ const SCREEN_TITLE_HEIGHT = 30;
 const ORIGINAL_SCREEN_TITLE_Y = 130.323;
 const SCREEN_TITLE_Y = SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT / 2;
 const CONTENT_OFFSET_Y = SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT - 139.571;
+const ORIGINAL_TABLE_ROW_Y = [139.571, 169.571, 199.571, 229.571, 259.571, 289.571, 319.571];
+const TABLE_ROW_Y = [
+  SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT,
+  SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT + 30,
+  SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT + 55,
+  SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT + 80,
+  SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT + 105,
+  SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT + 130,
+  SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT + 180,
+];
+const HORIZONTAL_REBAR_SPLIT_Y = TABLE_ROW_Y[5] + 25;
 const DOCUMENT_TABLE_BOTTOM = getShiftedY(319.571);
 const HELPER_TEXT_Y = DOCUMENT_TABLE_BOTTOM + 10;
 const ALBUM_BUTTON = {
@@ -100,8 +111,16 @@ const screens = {
     id: 'foundationRebar',
     title: '\ucca0\uadfc(\uae30\ucd08)',
   },
+  foundationSlabRebar: {
+    id: 'foundationSlabRebar',
+    title: '\ucca0\uadfc(\uc2a4\ub77c\ube0c)',
+  },
+  wallRebar: {
+    id: 'wallRebar',
+    title: '\ucca0\uadfc(\ubcbd\uccb4)',
+  },
 };
-const activeScreen = screens.foundationRebar;
+const activeScreen = screens.wallRebar;
 
 const measurementLabels = [
   { x: 42.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, size: 16, lines: ['부  호'] },
@@ -351,7 +370,7 @@ function getDisplayText(item: (typeof dxfTexts)[number]) {
   }
 
   if (item.layer === '6' && item.text === '\uD68C\uC0AC\uBA85') {
-    return '\uB2E8  \uBCC0';
+    return '\uC218\uD3C9\uADFC';
   }
 
   return item.text;
@@ -383,6 +402,20 @@ function getTextPlacement(item: (typeof dxfTexts)[number]) {
     return {
       x: BOARD_WIDTH / 2,
       y: HELPER_TEXT_Y,
+    };
+  }
+
+  if (isHorizontalRebarLabel(item)) {
+    return {
+      x: 42.5,
+      y: (TABLE_ROW_Y[5] + HORIZONTAL_REBAR_SPLIT_Y) / 2,
+    };
+  }
+
+  if (isHorizontalRebarInput(item)) {
+    return {
+      x: 76,
+      y: (TABLE_ROW_Y[5] + HORIZONTAL_REBAR_SPLIT_Y) / 2,
     };
   }
 
@@ -457,6 +490,17 @@ function isLeftAlignedTableValue(item: (typeof dxfTexts)[number]) {
     );
 }
 
+function isHorizontalRebarLabel(item: (typeof dxfTexts)[number]) {
+  return item.layer === '6'
+    && item.text === '회사명';
+}
+
+function isHorizontalRebarInput(item: (typeof dxfTexts)[number]) {
+  return item.layer === '6'
+    && item.text === '입력'
+    && Math.abs(item.y - 309.961) < 2;
+}
+
 function isLeftAlignedTradeValue(item: (typeof dxfTexts)[number]) {
   return item.layer === '6'
     && item.text === '콘크리트 품질시험'
@@ -496,6 +540,19 @@ function isMeasurementInputValue(item: (typeof dxfTexts)[number]) {
 }
 
 function getShiftedY(y: number) {
+  if (y >= ORIGINAL_TABLE_ROW_Y[0] && y <= ORIGINAL_TABLE_ROW_Y[ORIGINAL_TABLE_ROW_Y.length - 1]) {
+    for (let index = 0; index < ORIGINAL_TABLE_ROW_Y.length - 1; index += 1) {
+      const originalTop = ORIGINAL_TABLE_ROW_Y[index];
+      const originalBottom = ORIGINAL_TABLE_ROW_Y[index + 1];
+
+      if (y >= originalTop - EPSILON && y <= originalBottom + EPSILON) {
+        const progress = (y - originalTop) / (originalBottom - originalTop);
+
+        return TABLE_ROW_Y[index] + progress * (TABLE_ROW_Y[index + 1] - TABLE_ROW_Y[index]);
+      }
+    }
+  }
+
   if (y >= 139.571) {
     return y + CONTENT_OFFSET_Y;
   }
@@ -692,6 +749,15 @@ export default function App() {
             strokeWidth={1}
           />
 
+          <Line
+            x1={15}
+            y1={HORIZONTAL_REBAR_SPLIT_Y}
+            x2={345}
+            y2={HORIZONTAL_REBAR_SPLIT_Y}
+            stroke="#000000"
+            strokeWidth={1}
+          />
+
           {dxfTexts
             .filter((item) => !isMeasurementHeaderPart(item))
             .filter((item) => !isHelperText(item))
@@ -800,7 +866,27 @@ export default function App() {
             fontSize={16}
             textAnchor="middle"
             alignmentBaseline="central">
-            장  변
+            수직근
+          </SvgText>
+
+          <SvgText
+            x={42.5}
+            y={(HORIZONTAL_REBAR_SPLIT_Y + TABLE_ROW_Y[6]) / 2}
+            fill="#000000"
+            fontSize={16}
+            textAnchor="middle"
+            alignmentBaseline="central">
+            보강근
+          </SvgText>
+
+          <SvgText
+            x={76}
+            y={(HORIZONTAL_REBAR_SPLIT_Y + TABLE_ROW_Y[6]) / 2}
+            fill="#000000"
+            fontSize={16}
+            textAnchor="start"
+            alignmentBaseline="central">
+            입력
           </SvgText>
 
           <SvgText
