@@ -136,8 +136,12 @@ const screens = {
     id: 'columnRebar',
     title: '\ucca0\uadfc(\uae30\ub465)',
   },
+  beamRebar: {
+    id: 'beamRebar',
+    title: '\ucca0\uadfc(\ubcf4)',
+  },
 };
-const activeScreen = screens.columnRebar;
+const activeScreen = screens.beamRebar;
 
 const measurementLabels = [
   { x: 42.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, size: 16, lines: ['부  호'] },
@@ -387,7 +391,7 @@ function getDisplayText(item: (typeof dxfTexts)[number]) {
   }
 
   if (item.layer === '6' && item.text === '\uD68C\uC0AC\uBA85') {
-    return '\uB760\uCCA0\uADFC';
+    return '\uD558\uBD80\uADFC';
   }
 
   return item.text;
@@ -921,7 +925,7 @@ export default function App() {
             fontSize={16}
             textAnchor="middle"
             alignmentBaseline="central">
-            주철근
+            상부근
           </SvgText>
 
           <SvgText
@@ -931,7 +935,7 @@ export default function App() {
             fontSize={16}
             textAnchor="middle"
             alignmentBaseline="central">
-            보조근
+            전단근
           </SvgText>
 
           <SvgText
