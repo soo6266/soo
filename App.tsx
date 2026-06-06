@@ -102,6 +102,19 @@ const SIGN_INPUT_CELL = {
   width: 275,
   height: MEASUREMENT_INPUT_BOTTOM - MEASUREMENT_HEADER_TOP,
 };
+const SIGN_ROW_Y = (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2;
+const SIGN_FIRST_INPUT = {
+  x: SIGN_INPUT_CELL.x,
+  width: 110,
+};
+const SIGN_SPEC_CELL = {
+  x: SIGN_FIRST_INPUT.x + SIGN_FIRST_INPUT.width,
+  width: 55,
+};
+const SIGN_SECOND_INPUT = {
+  x: SIGN_SPEC_CELL.x + SIGN_SPEC_CELL.width,
+  width: 110,
+};
 const screens = {
   quality: {
     id: 'quality',
@@ -119,8 +132,12 @@ const screens = {
     id: 'wallRebar',
     title: '\ucca0\uadfc(\ubcbd\uccb4)',
   },
+  columnRebar: {
+    id: 'columnRebar',
+    title: '\ucca0\uadfc(\uae30\ub465)',
+  },
 };
-const activeScreen = screens.wallRebar;
+const activeScreen = screens.columnRebar;
 
 const measurementLabels = [
   { x: 42.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, size: 16, lines: ['부  호'] },
@@ -370,7 +387,7 @@ function getDisplayText(item: (typeof dxfTexts)[number]) {
   }
 
   if (item.layer === '6' && item.text === '\uD68C\uC0AC\uBA85') {
-    return '\uC218\uD3C9\uADFC';
+    return '\uB760\uCCA0\uADFC';
   }
 
   return item.text;
@@ -750,6 +767,24 @@ export default function App() {
           />
 
           <Line
+            x1={SIGN_SPEC_CELL.x}
+            y1={MEASUREMENT_HEADER_TOP}
+            x2={SIGN_SPEC_CELL.x}
+            y2={MEASUREMENT_HEADER_BOTTOM}
+            stroke="#000000"
+            strokeWidth={1}
+          />
+
+          <Line
+            x1={SIGN_SECOND_INPUT.x}
+            y1={MEASUREMENT_HEADER_TOP}
+            x2={SIGN_SECOND_INPUT.x}
+            y2={MEASUREMENT_HEADER_BOTTOM}
+            stroke="#000000"
+            strokeWidth={1}
+          />
+
+          <Line
             x1={15}
             y1={HORIZONTAL_REBAR_SPLIT_Y}
             x2={345}
@@ -840,11 +875,31 @@ export default function App() {
           ))}
 
           <SvgText
-            x={SIGN_INPUT_CELL.x + 6}
-            y={(MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2}
+            x={SIGN_FIRST_INPUT.x + 6}
+            y={SIGN_ROW_Y}
             fill="#000000"
             fontSize={16}
             textAnchor="start"
+            alignmentBaseline="central">
+            입력
+          </SvgText>
+
+          <SvgText
+            x={SIGN_SPEC_CELL.x + SIGN_SPEC_CELL.width / 2}
+            y={SIGN_ROW_Y}
+            fill="#000000"
+            fontSize={16}
+            textAnchor="middle"
+            alignmentBaseline="central">
+            규격
+          </SvgText>
+
+          <SvgText
+            x={SIGN_SECOND_INPUT.x + SIGN_SECOND_INPUT.width / 2}
+            y={SIGN_ROW_Y}
+            fill="#000000"
+            fontSize={16}
+            textAnchor="middle"
             alignmentBaseline="central">
             입력
           </SvgText>
@@ -866,7 +921,7 @@ export default function App() {
             fontSize={16}
             textAnchor="middle"
             alignmentBaseline="central">
-            수직근
+            주철근
           </SvgText>
 
           <SvgText
@@ -876,7 +931,7 @@ export default function App() {
             fontSize={16}
             textAnchor="middle"
             alignmentBaseline="central">
-            보강근
+            보조근
           </SvgText>
 
           <SvgText
