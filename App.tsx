@@ -36,6 +36,11 @@ import {
   dxfTexts as beamRebarTexts,
   beamRebarScreenTitle,
 } from './src/beamRebarDxf';
+import { qualityPhotoScreenTitle } from './src/qualityPhotoDxf';
+import { foundationRebarPhotoScreenTitle } from './src/foundationRebarPhotoDxf';
+import { foundationSlabRebarPhotoScreenTitle } from './src/foundationSlabRebarPhotoDxf';
+import { wallRebarPhotoScreenTitle } from './src/wallRebarPhotoDxf';
+import { columnRebarPhotoScreenTitle } from './src/columnRebarPhotoDxf';
 import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
@@ -87,7 +92,14 @@ const SYMBOL_SPEC_X = 180;
 const SYMBOL_SECOND_INPUT_X = 235;
 
 type DocumentScreenKey = 'quality' | 'foundationRebar' | 'foundationSlabRebar' | 'wallRebar' | 'columnRebar' | 'beamRebar';
-type ActiveScreenKey = DocumentScreenKey | 'qualityPhoto' | 'foundationRebarPhoto' | 'beamRebarPhoto';
+type PhotoScreenKey =
+  | 'qualityPhoto'
+  | 'foundationRebarPhoto'
+  | 'foundationSlabRebarPhoto'
+  | 'wallRebarPhoto'
+  | 'columnRebarPhoto'
+  | 'beamRebarPhoto';
+type ActiveScreenKey = DocumentScreenKey | PhotoScreenKey;
 
 const DOCUMENT_SCREENS = {
   quality: {
@@ -128,6 +140,33 @@ const DOCUMENT_SCREENS = {
   },
 };
 
+const PHOTO_SCREENS: Record<PhotoScreenKey, { title: string; showDocumentTable: boolean }> = {
+  qualityPhoto: {
+    title: qualityPhotoScreenTitle,
+    showDocumentTable: true,
+  },
+  foundationRebarPhoto: {
+    title: foundationRebarPhotoScreenTitle,
+    showDocumentTable: false,
+  },
+  foundationSlabRebarPhoto: {
+    title: foundationSlabRebarPhotoScreenTitle,
+    showDocumentTable: false,
+  },
+  wallRebarPhoto: {
+    title: wallRebarPhotoScreenTitle,
+    showDocumentTable: false,
+  },
+  columnRebarPhoto: {
+    title: columnRebarPhotoScreenTitle,
+    showDocumentTable: false,
+  },
+  beamRebarPhoto: {
+    title: beamRebarPhotoScreenTitle,
+    showDocumentTable: false,
+  },
+};
+
 type TableText = {
   x: number;
   y: number;
@@ -149,7 +188,7 @@ type DxfLine = typeof qualityLines[number];
 
 const CAMERA_AREA = {
   x: 0,
-  y: (BOARD_HEIGHT - 270) / 2,
+  y: 200,
   width: BOARD_WIDTH,
   height: 270,
 };
@@ -173,10 +212,11 @@ const DOCUMENT_TABLE_SCALE_ORIGIN = {
 const DOCUMENT_TABLE_SCALE_TRANSFORM = `translate(${DOCUMENT_TABLE_SCALE_ORIGIN.x}, ${DOCUMENT_TABLE_SCALE_ORIGIN.y}) scale(${DOCUMENT_TABLE_SCALE}) translate(${-DOCUMENT_TABLE_SCALE_ORIGIN.x}, ${-DOCUMENT_TABLE_SCALE_ORIGIN.y})`;
 
 const PHOTO_BUTTON = {
-  x: (BOARD_WIDTH - 90) / 2,
+  x: (BOARD_WIDTH - 70) / 2,
   y: CAMERA_AREA.y + CAMERA_AREA.height + 70,
-  width: 90,
-  height: 35,
+  width: 70,
+  height: 70,
+  radius: 10,
 };
 
 const HOME_BUTTON = {
@@ -205,8 +245,12 @@ function isRebarDocumentScreen(screenKey: DocumentScreenKey) {
   return screenKey !== 'quality';
 }
 
+function isPhotoScreenKey(screenKey: ActiveScreenKey): screenKey is PhotoScreenKey {
+  return Object.prototype.hasOwnProperty.call(PHOTO_SCREENS, screenKey);
+}
+
 function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentScreenKey {
-  return screenKey !== 'qualityPhoto' && screenKey !== 'foundationRebarPhoto' && screenKey !== 'beamRebarPhoto';
+  return !isPhotoScreenKey(screenKey);
 }
 
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
@@ -601,12 +645,14 @@ function CapsuleButton({
   y,
   width,
   height,
+  radius,
 }: {
   label: string;
   x: number;
   y: number;
   width: number;
   height: number;
+  radius?: number;
 }) {
   return (
     <>
@@ -615,8 +661,8 @@ function CapsuleButton({
         y={y}
         width={width}
         height={height}
-        rx={height / 2}
-        ry={height / 2}
+        rx={radius ?? height / 2}
+        ry={radius ?? height / 2}
         fill="none"
         stroke="#000000"
         strokeWidth={1}
@@ -1070,7 +1116,7 @@ export default function App() {
             strokeWidth={1}
           />
 
-          {ACTIVE_SCREEN === 'qualityPhoto' ? (
+          {isPhotoScreenKey(ACTIVE_SCREEN) && PHOTO_SCREENS[ACTIVE_SCREEN].showDocumentTable ? (
             <G transform={DOCUMENT_TABLE_SCALE_TRANSFORM}>
               {tablePolylines.map((polyline, index) => (
                 <Polygon
