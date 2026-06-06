@@ -1,8 +1,125 @@
 import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { G, Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Line, Polygon, Rect, Text as SvgText, TSpan } from 'react-native-svg';
+
+import {
+  dxfLines as qualityLines,
+  dxfPolylines as qualityPolylines,
+  dxfTexts as qualityTexts,
+} from './src/qualityDxf';
+import {
+  dxfLines as foundationRebarLines,
+  dxfPolylines as foundationRebarPolylines,
+  dxfTexts as foundationRebarTexts,
+  foundationRebarScreenTitle,
+} from './src/foundationRebarDxf';
+import {
+  dxfLines as foundationSlabRebarLines,
+  dxfPolylines as foundationSlabRebarPolylines,
+  dxfTexts as foundationSlabRebarTexts,
+  foundationSlabRebarScreenTitle,
+} from './src/foundationSlabRebarDxf';
+import {
+  dxfLines as wallRebarLines,
+  dxfPolylines as wallRebarPolylines,
+  dxfTexts as wallRebarTexts,
+  wallRebarScreenTitle,
+} from './src/wallRebarDxf';
+import {
+  dxfLines as columnRebarLines,
+  dxfPolylines as columnRebarPolylines,
+  dxfTexts as columnRebarTexts,
+  columnRebarScreenTitle,
+} from './src/columnRebarDxf';
+import {
+  dxfLines as beamRebarLines,
+  dxfPolylines as beamRebarPolylines,
+  dxfTexts as beamRebarTexts,
+  beamRebarScreenTitle,
+} from './src/beamRebarDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
+const ACTIVE_SCREEN: DocumentScreenKey = 'quality';
+const TITLE_AREA_TOP = 30;
+const TITLE_AREA_HEIGHT = 30;
+const TITLE_FONT_SIZE = 18;
+const TITLE_CENTER_Y = TITLE_AREA_TOP + TITLE_AREA_HEIGHT / 2;
+const AD_AREA_TOP = TITLE_AREA_TOP + TITLE_AREA_HEIGHT;
+const BOARD_NAME_AREA_TOP = AD_AREA_TOP + 60;
+const BOARD_NAME_AREA_HEIGHT = 30;
+const BOARD_NAME_FONT_SIZE = 16;
+const BOARD_NAME_X = 20;
+const BOARD_NAME_CENTER_Y = BOARD_NAME_AREA_TOP + BOARD_NAME_AREA_HEIGHT / 2;
+const ORIGINAL_AD_AREA_TOP = 49.571;
+const DOCUMENT_Y_OFFSET = AD_AREA_TOP - ORIGINAL_AD_AREA_TOP;
+const DOCUMENT_TABLE_BOTTOM_Y = documentY(319.571);
+const PRIMARY_ACTION_BUTTON_WIDTH = 90;
+const PRIMARY_ACTION_BUTTON_HEIGHT = 30;
+const PRIMARY_ACTION_BUTTON_TOP = DOCUMENT_TABLE_BOTTOM_Y + 10;
+const PRIMARY_ACTION_BUTTONS = [
+  { key: 'album', label: '앨범보기', x: 20 },
+  { key: 'camera', label: '사진찍기', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
+  { key: 'recent', label: '최근기록', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+];
+const SYMBOL_ACTION_BUTTON_TOP = PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT + 10;
+const SYMBOL_ACTION_BUTTONS = [
+  { key: 'save-symbol', label: '부호저장', x: 20 },
+  { key: 'symbol-list', label: '부호목록', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+];
+const RECENT_IMAGE_AREA_TOP = DOCUMENT_TABLE_BOTTOM_Y + 90;
+const RECENT_IMAGE_AREA_HEIGHT = 270;
+const SHARE_BUTTON_WIDTH = 90;
+const SHARE_BUTTON_HEIGHT = 25;
+const SHARE_BUTTON_X = BOARD_WIDTH - 20 - SHARE_BUTTON_WIDTH;
+const SHARE_BUTTON_Y = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT - 20 - SHARE_BUTTON_HEIGHT;
+const BOARD_TYPE_HINT_Y = (PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT + RECENT_IMAGE_AREA_TOP) / 2;
+const FOOTER_ACTION_BUTTON_TOP = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT + 10;
+const FOOTER_ACTION_BUTTONS = [
+  { key: 'notice', label: '안내사항', x: 20 },
+  { key: 'app-share', label: '앱공유', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
+  { key: 'remove-ad', label: 'AD제거', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+];
+
+type DocumentScreenKey = 'quality' | 'foundationRebar' | 'foundationSlabRebar' | 'wallRebar' | 'columnRebar' | 'beamRebar';
+
+const DOCUMENT_SCREENS = {
+  quality: {
+    title: '콘크리트 품질시험',
+    lines: qualityLines,
+    polylines: qualityPolylines,
+    texts: qualityTexts,
+  },
+  foundationRebar: {
+    title: foundationRebarScreenTitle,
+    lines: foundationRebarLines,
+    polylines: foundationRebarPolylines,
+    texts: foundationRebarTexts,
+  },
+  foundationSlabRebar: {
+    title: foundationSlabRebarScreenTitle,
+    lines: foundationSlabRebarLines,
+    polylines: foundationSlabRebarPolylines,
+    texts: foundationSlabRebarTexts,
+  },
+  wallRebar: {
+    title: wallRebarScreenTitle,
+    lines: wallRebarLines,
+    polylines: wallRebarPolylines,
+    texts: wallRebarTexts,
+  },
+  columnRebar: {
+    title: columnRebarScreenTitle,
+    lines: columnRebarLines,
+    polylines: columnRebarPolylines,
+    texts: columnRebarTexts,
+  },
+  beamRebar: {
+    title: beamRebarScreenTitle,
+    lines: beamRebarLines,
+    polylines: beamRebarPolylines,
+    texts: beamRebarTexts,
+  },
+};
 
 type TableText = {
   x: number;
@@ -10,6 +127,15 @@ type TableText = {
   size: number;
   rotate: number;
   text: string;
+};
+
+type TableCellText = {
+  key: string;
+  label: string | string[];
+  x: number;
+  y: number;
+  fontSize: number;
+  anchor: 'start' | 'middle' | 'end';
 };
 
 const CAMERA_AREA = {
@@ -50,6 +176,175 @@ const HOME_BUTTON = {
   width: 90,
   height: 30,
 };
+
+function getPolylineBounds(points: number[][]) {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys),
+  };
+}
+
+function isPrimaryActionCapsule(polyline: { points: number[][]; layer: string }) {
+  if (polyline.layer !== '2') {
+    return false;
+  }
+
+  const bounds = getPolylineBounds(polyline.points);
+  return bounds.minY > 330 && bounds.minY < 400;
+}
+
+function isPrimaryActionText(text: string) {
+  return text === '앨범보기' || text === '사진찍기' || text === '최근기록';
+}
+
+function isRecentImageArea(polyline: { layer: string }) {
+  return polyline.layer === '4';
+}
+
+function isShareCapsule(polyline: { points: number[][]; layer: string }) {
+  if (polyline.layer !== '2') {
+    return false;
+  }
+
+  const bounds = getPolylineBounds(polyline.points);
+  return bounds.minY > 630 && bounds.minY < 690;
+}
+
+function isShareText(text: string) {
+  return text === '사진공유' || text === '공유하기';
+}
+
+function isFooterActionCapsule(polyline: { points: number[][]; layer: string }) {
+  if (polyline.layer !== '2') {
+    return false;
+  }
+
+  const bounds = getPolylineBounds(polyline.points);
+  return bounds.minY > 690;
+}
+
+function isFooterActionText(text: string) {
+  return text === '안내사항' || text === '앱 공유' || text === '앱공유' || text === 'AD제거';
+}
+
+function isRebarDocumentScreen(screenKey: DocumentScreenKey) {
+  return screenKey !== 'quality';
+}
+
+function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
+  return line.x1 === 290 && line.x2 === 290 && line.y1 === 229.571 && line.y2 === 199.571;
+}
+
+function isBoardTypeHintText(text: string) {
+  return text.startsWith('공종칸을 선택하면');
+}
+
+function documentY(y: number) {
+  return y + DOCUMENT_Y_OFFSET;
+}
+
+function documentPointY(y: number, layer: string) {
+  return layer === '8' ? y : documentY(y);
+}
+
+function documentTextY(y: number, layer: string) {
+  if (layer === '7' && y > 110) {
+    return BOARD_NAME_CENTER_Y;
+  }
+
+  return layer === '5' ? TITLE_CENTER_Y : documentY(y);
+}
+
+function isBoardNameText(layer: string, y: number) {
+  return layer === '7' && y > 110;
+}
+
+function getDocumentTextLabel(text: string, screenTitle: string) {
+  return text === '콘크리트 품질시험' ? screenTitle : text;
+}
+
+function isDocumentTableText(layer: string) {
+  return layer === '6';
+}
+
+function tableCellCenter(left: number, top: number, right: number, bottom: number) {
+  return {
+    x: (left + right) / 2,
+    y: documentY((top + bottom) / 2),
+  };
+}
+
+function tableCellLeft(left: number, top: number, bottom: number, padding = 6) {
+  return {
+    x: left + padding,
+    y: documentY((top + bottom) / 2),
+  };
+}
+
+function tableCellRight(right: number, top: number, bottom: number, padding = 6) {
+  return {
+    x: right - padding,
+    y: documentY((top + bottom) / 2),
+  };
+}
+
+function getDocumentTableTexts(screenTitle: string, screenKey: DocumentScreenKey): TableCellText[] {
+  const metricLabels = [
+    { key: 'concrete-temp', label: ['콘크리트', '온도(℃)'], left: 15, right: 70 },
+    { key: 'air-temp', label: ['대기온도', '(℃)'], left: 70, right: 125 },
+    { key: 'slump', label: ['슬럼프', '(mm)'], left: 125, right: 180 },
+    { key: 'air-volume', label: ['공기량', '(%)'], left: 180, right: 235 },
+    { key: 'chloride', label: ['염화물', '(kg/m3)'], left: 235, right: 290 },
+    { key: 'unit-water', label: ['단위수량', '(kg/m3)'], left: 290, right: 345 },
+  ];
+
+  return [
+    { key: 'site-label', label: '현장명', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 139.571, 70, 169.571) },
+    { key: 'site-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 139.571, 169.571) },
+    { key: 'work-label', label: '공  종', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 169.571, 70, 199.571) },
+    { key: 'work-name', label: screenTitle, fontSize: 16, anchor: 'start', ...tableCellLeft(70, 169.571, 199.571) },
+    { key: 'date', label: '26.26.03 수', fontSize: 16, anchor: 'middle', ...tableCellCenter(235, 169.571, 345, 199.571) },
+    { key: 'spec-label', label: '규  격', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 199.571, 70, 229.571) },
+    { key: 'spec-input', label: '입력', fontSize: 16, anchor: 'middle', ...tableCellCenter(70, 199.571, 235, 229.571) },
+    {
+      key: 'count-input',
+      label: '입력',
+      fontSize: 16,
+      anchor: screenKey === 'quality' ? 'end' : 'middle',
+      ...(screenKey === 'quality'
+        ? tableCellRight(290, 199.571, 229.571)
+        : tableCellCenter(235, 199.571, 290, 229.571)),
+    },
+    {
+      key: 'count-unit',
+      label: '회',
+      fontSize: 16,
+      anchor: 'start',
+      ...tableCellLeft(screenKey === 'quality' ? 290 : 290, 199.571, 229.571),
+    },
+    ...metricLabels.map(({ key, label, left, right }) => ({
+      key,
+      label,
+      fontSize: 12,
+      anchor: 'middle' as const,
+      ...tableCellCenter(left, 229.571, right, 259.571),
+    })),
+    ...[15, 70, 125, 180, 235, 290].map((left, index) => ({
+      key: `metric-input-${index}`,
+      label: '입력',
+      fontSize: 16,
+      anchor: 'middle' as const,
+      ...tableCellCenter(left, 259.571, left + 55, 289.571),
+    })),
+    { key: 'company-label', label: '회사명', fontSize: 16, anchor: 'middle', ...tableCellCenter(15, 289.571, 70, 319.571) },
+    { key: 'company-input', label: '입력', fontSize: 16, anchor: 'start', ...tableCellLeft(70, 289.571, 319.571) },
+  ];
+}
 
 const tablePolylines = [
   { points: [[15, 139.571], [345, 139.571], [345, 319.571], [15, 319.571]] },
@@ -236,7 +531,269 @@ function getTableTextSize(text: TableText) {
 
 export default function App() {
   const { width, height } = useWindowDimensions();
+  const qualityScale = width / BOARD_WIDTH;
   const scale = Math.min(width / BOARD_WIDTH, height / BOARD_HEIGHT);
+  const documentScreen = DOCUMENT_SCREENS[ACTIVE_SCREEN];
+
+  if (documentScreen) {
+    return (
+      <View style={styles.qualityScreen}>
+        <StatusBar hidden />
+        <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet">
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+
+            {documentScreen.polylines.map((polyline, index) => {
+              if (
+                isRecentImageArea(polyline)
+                || isPrimaryActionCapsule(polyline)
+                || isShareCapsule(polyline)
+                || isFooterActionCapsule(polyline)
+              ) {
+                return null;
+              }
+
+              if (polyline.closed && polyline.layer === '2') {
+                const bounds = getPolylineBounds(
+                  polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer)])
+                );
+                const rectWidth = bounds.maxX - bounds.minX;
+                const rectHeight = bounds.maxY - bounds.minY;
+
+                return (
+                  <Rect
+                    key={`quality-capsule-${index}`}
+                    x={bounds.minX}
+                    y={bounds.minY}
+                    width={rectWidth}
+                    height={rectHeight}
+                    rx={rectHeight / 2}
+                    ry={rectHeight / 2}
+                    fill="none"
+                    stroke="#000000"
+                    strokeWidth={1}
+                  />
+                );
+              }
+
+              return (
+                <Polygon
+                  key={`quality-polyline-${index}`}
+                  points={polyline.points
+                    .map(([x, y]) => `${x},${documentPointY(y, polyline.layer)}`)
+                    .join(' ')}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+              );
+            })}
+
+            {documentScreen.lines.map((line, index) => {
+              if (ACTIVE_SCREEN === 'quality' && isQualityCountDividerLine(line)) {
+                return null;
+              }
+
+              return (
+                <Line
+                  key={`quality-line-${index}`}
+                  x1={line.x1}
+                  y1={documentY(line.y1)}
+                  x2={line.x2}
+                  y2={documentY(line.y2)}
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+              );
+            })}
+
+            <Rect
+              x={0}
+              y={RECENT_IMAGE_AREA_TOP}
+              width={BOARD_WIDTH}
+              height={RECENT_IMAGE_AREA_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+
+            {documentScreen.texts
+              .filter((text) => (
+                !isDocumentTableText(text.layer)
+                && !isPrimaryActionText(text.text)
+                && !isShareText(text.text)
+                && !isFooterActionText(text.text)
+                && !(ACTIVE_SCREEN === 'quality' && isBoardTypeHintText(text.text))
+              ))
+              .map((text, index) => (
+                <SvgText
+                  key={`quality-text-${index}`}
+                  x={
+                    isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x
+                  }
+                  y={documentTextY(text.y, text.layer)}
+                  fill="#000000"
+                  fontSize={
+                    isBoardNameText(text.layer, text.y)
+                      ? BOARD_NAME_FONT_SIZE
+                      : text.layer === '5'
+                        ? TITLE_FONT_SIZE
+                        : text.size
+                  }
+                  textAnchor={text.layer === '5' ? 'middle' : 'start'}
+                  alignmentBaseline={text.layer === '5' || isBoardNameText(text.layer, text.y) ? 'central' : undefined}
+                  rotation={-text.rotate}
+                  originX={
+                    isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x
+                  }
+                  originY={documentTextY(text.y, text.layer)}>
+                  {getDocumentTextLabel(text.text, documentScreen.title)}
+                </SvgText>
+              ))}
+
+            {getDocumentTableTexts(documentScreen.title, ACTIVE_SCREEN).map((text) => (
+              <SvgText
+                key={`document-table-text-${text.key}`}
+                x={text.x}
+                y={text.y}
+                fill="#000000"
+                fontSize={text.fontSize}
+                textAnchor={text.anchor}
+                alignmentBaseline="central">
+                {Array.isArray(text.label)
+                  ? text.label.map((line, lineIndex) => (
+                      <TSpan key={`${text.key}-${lineIndex}`} x={text.x} dy={lineIndex === 0 ? -6 : 12}>
+                        {line}
+                      </TSpan>
+                    ))
+                  : text.label}
+              </SvgText>
+            ))}
+
+            {ACTIVE_SCREEN === 'quality' ? (
+              <SvgText
+                x={BOARD_WIDTH / 2}
+                y={BOARD_TYPE_HINT_Y}
+                fill="#000000"
+                fontSize={14}
+                textAnchor="middle"
+                alignmentBaseline="central">
+                공종칸을 선택하면 보드판 종류를 선택할수 있습니다.
+              </SvgText>
+            ) : null}
+
+            {PRIMARY_ACTION_BUTTONS.map((button) => (
+              <G key={`primary-action-${button.key}`}>
+                <Rect
+                  x={button.x}
+                  y={PRIMARY_ACTION_BUTTON_TOP}
+                  width={PRIMARY_ACTION_BUTTON_WIDTH}
+                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <SvgText
+                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                  y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="#000000"
+                  fontSize={16}
+                  fontWeight="700"
+                  textAnchor="middle"
+                  alignmentBaseline="central">
+                  {button.label}
+                </SvgText>
+              </G>
+            ))}
+
+            {isRebarDocumentScreen(ACTIVE_SCREEN)
+              ? SYMBOL_ACTION_BUTTONS.map((button) => (
+                  <G key={`symbol-action-${button.key}`}>
+                    <Rect
+                      x={button.x}
+                      y={SYMBOL_ACTION_BUTTON_TOP}
+                      width={PRIMARY_ACTION_BUTTON_WIDTH}
+                      height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                      rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                      ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                      fill="none"
+                      stroke="#000000"
+                      strokeWidth={1}
+                    />
+                    <SvgText
+                      x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                      y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                      fill="#000000"
+                      fontSize={16}
+                      fontWeight="700"
+                      textAnchor="middle"
+                      alignmentBaseline="central">
+                      {button.label}
+                    </SvgText>
+                  </G>
+                ))
+              : null}
+
+            <G>
+              <Rect
+                x={SHARE_BUTTON_X}
+                y={SHARE_BUTTON_Y}
+                width={SHARE_BUTTON_WIDTH}
+                height={SHARE_BUTTON_HEIGHT}
+                rx={SHARE_BUTTON_HEIGHT / 2}
+                ry={SHARE_BUTTON_HEIGHT / 2}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={1}
+              />
+              <SvgText
+                x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
+                y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="700"
+                textAnchor="middle"
+                alignmentBaseline="central">
+                공유하기
+              </SvgText>
+            </G>
+
+            {FOOTER_ACTION_BUTTONS.map((button) => (
+              <G key={`footer-action-${button.key}`}>
+                <Rect
+                  x={button.x}
+                  y={FOOTER_ACTION_BUTTON_TOP}
+                  width={PRIMARY_ACTION_BUTTON_WIDTH}
+                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <SvgText
+                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="#000000"
+                  fontSize={16}
+                  fontWeight="700"
+                  textAnchor="middle"
+                  alignmentBaseline="central">
+                  {button.label}
+                </SvgText>
+              </G>
+            ))}
+          </Svg>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -326,6 +883,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#ffffff',
+  },
+  qualityScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
     backgroundColor: '#ffffff',
   },
 });
