@@ -272,6 +272,19 @@ const capsuleBounds = dxfPolylines
   .filter((shape) => shape.closed && shape.layer === '2')
   .map((shape) => getBounds(getShapePoints(shape)));
 
+function isTradeSelectTriangle(polyline: (typeof dxfPolylines)[number]) {
+  if (!polyline.closed || polyline.layer !== '6' || polyline.points.length !== 3) {
+    return false;
+  }
+
+  const bounds = getBounds(polyline.points);
+
+  return Math.abs(bounds.minX - 207.503) < 2
+    && Math.abs(bounds.maxX - 225.834) < 2
+    && Math.abs(bounds.minY - 176.939) < 2
+    && Math.abs(bounds.maxY - 192.815) < 2;
+}
+
 const horizontalLines = dxfLines
   .map((line) => getLinePosition(line))
   .filter((line) => Math.abs(line.y1 - line.y2) < EPSILON)
@@ -680,7 +693,10 @@ export default function App() {
           preserveAspectRatio="xMidYMid meet">
           <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
 
-          {dxfPolylines.filter((polyline) => polyline.layer !== '9').map((polyline, index) => {
+          {dxfPolylines
+            .filter((polyline) => polyline.layer !== '9')
+            .filter((polyline) => !isTradeSelectTriangle(polyline))
+            .map((polyline, index) => {
             const points = getShapePoints(polyline);
             const bounds = getBounds(points);
 
@@ -817,6 +833,7 @@ export default function App() {
             .filter((item) => !isHiddenButtonText(item))
             .filter((item) => !isMeasurementHeaderPart(item))
             .filter((item) => !isHelperText(item))
+            .filter((item) => item.text !== '입력')
             .filter((item) => !isCountInputValue(item) && !isCountUnitText(item))
             .filter((item) => !isMeasurementInputValue(item))
             .map((item, index) => {
@@ -898,17 +915,6 @@ export default function App() {
           ))}
 
           <SvgText
-            x={SIGN_FIRST_INPUT.x + 6}
-            y={SIGN_ROW_Y}
-            fill="#000000"
-            fontSize={16}
-            textAnchor="start"
-            alignmentBaseline="central"
-            transform={TABLE_SCALE_TRANSFORM}>
-            입력
-          </SvgText>
-
-          <SvgText
             x={SIGN_SPEC_CELL.x + SIGN_SPEC_CELL.width / 2}
             y={SIGN_ROW_Y}
             fill="#000000"
@@ -917,28 +923,6 @@ export default function App() {
             alignmentBaseline="central"
             transform={TABLE_SCALE_TRANSFORM}>
             규격
-          </SvgText>
-
-          <SvgText
-            x={SIGN_SECOND_INPUT.x + SIGN_SECOND_INPUT.width / 2}
-            y={SIGN_ROW_Y}
-            fill="#000000"
-            fontSize={16}
-            textAnchor="middle"
-            alignmentBaseline="central"
-            transform={TABLE_SCALE_TRANSFORM}>
-            입력
-          </SvgText>
-
-          <SvgText
-            x={SIGN_INPUT_CELL.x + 6}
-            y={(MEASUREMENT_HEADER_BOTTOM + MEASUREMENT_INPUT_BOTTOM) / 2}
-            fill="#000000"
-            fontSize={16}
-            textAnchor="start"
-            alignmentBaseline="central"
-            transform={TABLE_SCALE_TRANSFORM}>
-            입력
           </SvgText>
 
           <SvgText
@@ -961,17 +945,6 @@ export default function App() {
             alignmentBaseline="central"
             transform={TABLE_SCALE_TRANSFORM}>
             전단근
-          </SvgText>
-
-          <SvgText
-            x={76}
-            y={(HORIZONTAL_REBAR_SPLIT_Y + TABLE_ROW_Y[6]) / 2}
-            fill="#000000"
-            fontSize={16}
-            textAnchor="start"
-            alignmentBaseline="central"
-            transform={TABLE_SCALE_TRANSFORM}>
-            입력
           </SvgText>
 
         </Svg>
