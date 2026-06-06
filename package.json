@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "@types/react": "19.1.17",
-    "typescript": "~6.0.3"
+    "typescript": "~5.9.2"
   },
   "scripts": {
     "start": "expo start",

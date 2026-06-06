@@ -26,21 +26,33 @@ const DOCUMENT_TABLE_BOTTOM = getShiftedY(319.571);
 const HELPER_TEXT_Y = DOCUMENT_TABLE_BOTTOM + 10;
 const ALBUM_BUTTON = {
   x: 20,
-  y: DOCUMENT_TABLE_BOTTOM + 40,
+  y: DOCUMENT_TABLE_BOTTOM + 10,
   width: 90,
   height: 35,
 };
+const SYMBOL_SAVE_BUTTON = {
+  x: ALBUM_BUTTON.x,
+  y: ALBUM_BUTTON.y + ALBUM_BUTTON.height + 10,
+  width: ALBUM_BUTTON.width,
+  height: ALBUM_BUTTON.height,
+};
 const PHOTO_BUTTON = {
   x: (BOARD_WIDTH - 90) / 2,
-  y: DOCUMENT_TABLE_BOTTOM + 40,
+  y: DOCUMENT_TABLE_BOTTOM + 10,
   width: 90,
   height: 35,
 };
 const RECENT_BUTTON = {
   x: BOARD_WIDTH - 20 - 90,
-  y: DOCUMENT_TABLE_BOTTOM + 40,
+  y: DOCUMENT_TABLE_BOTTOM + 10,
   width: 90,
   height: 35,
+};
+const SYMBOL_LIST_BUTTON = {
+  x: RECENT_BUTTON.x,
+  y: RECENT_BUTTON.y + RECENT_BUTTON.height + 10,
+  width: RECENT_BUTTON.width,
+  height: RECENT_BUTTON.height,
 };
 const PHOTO_AREA_BOTTOM = getShiftedY(694.571);
 const BOTTOM_BUTTON_Y = PHOTO_AREA_BOTTOM + 10;
@@ -70,16 +82,29 @@ const PHOTO_SHARE_BUTTON = {
 };
 const MEASUREMENT_HEADER_TOP = getShiftedY(229.571);
 const MEASUREMENT_HEADER_BOTTOM = getShiftedY(259.571);
+const MEASUREMENT_INPUT_BOTTOM = getShiftedY(289.571);
 const MEASUREMENT_LABEL_SIZE = 12;
 const TABLE_TEXT_SIZE = 16;
+const SIGN_INPUT_CELL = {
+  x: 70,
+  y: MEASUREMENT_HEADER_TOP,
+  width: 275,
+  height: MEASUREMENT_INPUT_BOTTOM - MEASUREMENT_HEADER_TOP,
+};
+const screens = {
+  quality: {
+    id: 'quality',
+    title: '\ucf58\ud06c\ub9ac\ud2b8 \ud488\uc9c8\uc2dc\ud5d8',
+  },
+  foundationRebar: {
+    id: 'foundationRebar',
+    title: '\ucca0\uadfc(\uae30\ucd08)',
+  },
+};
+const activeScreen = screens.foundationRebar;
 
 const measurementLabels = [
-  { x: 42.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, lines: ['콘크리트', '온도 (℃)'] },
-  { x: 97.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, lines: ['대기온도', '(℃)'] },
-  { x: 152.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, lines: ['슬럼프', '(mm)'] },
-  { x: 207.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, lines: ['공기량', '(%)'] },
-  { x: 262.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, lines: ['염화물', '(kg/m3)'] },
-  { x: 317.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, lines: ['단위수량', '(kg/m3)'] },
+  { x: 42.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, size: 16, lines: ['부  호'] },
 ];
 
 const measurementTextParts = new Set([
@@ -312,6 +337,26 @@ function findTableCellCenter(x: number, y: number) {
   };
 }
 
+function getDisplayText(item: (typeof dxfTexts)[number]) {
+  if (item.layer === '7' && Math.abs(item.y - ORIGINAL_SCREEN_TITLE_Y) < 2) {
+    return activeScreen.title;
+  }
+
+  if (isLeftAlignedTradeValue(item)) {
+    return activeScreen.title;
+  }
+
+  if (isSpecLabel(item)) {
+    return '\uC704  \uCE58';
+  }
+
+  if (item.layer === '6' && item.text === '\uD68C\uC0AC\uBA85') {
+    return '\uB2E8  \uBCC0';
+  }
+
+  return item.text;
+}
+
 function getTextPlacement(item: (typeof dxfTexts)[number]) {
   if (item.layer === '5') {
     return {
@@ -418,6 +463,12 @@ function isLeftAlignedTradeValue(item: (typeof dxfTexts)[number]) {
     && Math.abs(item.y - 190.347) < 2;
 }
 
+function isSpecLabel(item: (typeof dxfTexts)[number]) {
+  return item.layer === '6'
+    && item.text === '규  격'
+    && Math.abs(item.y - 219.726) < 2;
+}
+
 function isCountInputValue(item: (typeof dxfTexts)[number]) {
   return item.layer === '6'
     && item.text === '입력'
@@ -429,6 +480,19 @@ function isCountUnitText(item: (typeof dxfTexts)[number]) {
   return item.layer === '6'
     && item.text === '회'
     && Math.abs(item.y - 219.565) < 2;
+}
+
+function isLocationInputValue(item: (typeof dxfTexts)[number]) {
+  return item.layer === '6'
+    && item.text === '입력'
+    && Math.abs(item.x - 135.691) < 2
+    && Math.abs(item.y - 219.726) < 2;
+}
+
+function isMeasurementInputValue(item: (typeof dxfTexts)[number]) {
+  return item.layer === '6'
+    && item.text === '입력'
+    && Math.abs(item.y - 279.565) < 2;
 }
 
 function getShiftedY(y: number) {
@@ -458,10 +522,42 @@ function getLinePosition(line: (typeof dxfLines)[number]) {
 function isHiddenLine(line: (typeof dxfLines)[number]) {
   const positionedLine = getLinePosition(line);
 
-  return Math.abs(positionedLine.x1 - 290) < EPSILON
+  return (Math.abs(positionedLine.x1 - 290) < EPSILON
     && Math.abs(positionedLine.x2 - 290) < EPSILON
     && positionedLine.y1 >= getShiftedY(199.571) - EPSILON
-    && positionedLine.y2 <= getShiftedY(229.571) + EPSILON;
+    && positionedLine.y2 <= getShiftedY(229.571) + EPSILON)
+    || isLocationMergeLine(line)
+    || isMergedSignInputDivider(line)
+    || isMergedSignInputMiddleLine(line);
+}
+
+function isLocationMergeLine(line: (typeof dxfLines)[number]) {
+  const positionedLine = getLinePosition(line);
+
+  return Math.abs(positionedLine.x1 - 235) < EPSILON
+    && Math.abs(positionedLine.x2 - 235) < EPSILON
+    && positionedLine.y1 >= getShiftedY(199.571) - EPSILON
+    && positionedLine.y2 <= getShiftedY(289.571) + EPSILON;
+}
+
+function isMergedSignInputDivider(line: (typeof dxfLines)[number]) {
+  const positionedLine = getLinePosition(line);
+  const hiddenXs = [125, 180, 235, 290];
+  const minY = Math.min(positionedLine.y1, positionedLine.y2);
+  const maxY = Math.max(positionedLine.y1, positionedLine.y2);
+
+  return hiddenXs.some((x) => Math.abs(positionedLine.x1 - x) < EPSILON && Math.abs(positionedLine.x2 - x) < EPSILON)
+    && minY >= MEASUREMENT_HEADER_TOP - EPSILON
+    && maxY <= MEASUREMENT_INPUT_BOTTOM + EPSILON;
+}
+
+function isMergedSignInputMiddleLine(line: (typeof dxfLines)[number]) {
+  const positionedLine = getLinePosition(line);
+
+  return Math.abs(positionedLine.y1 - MEASUREMENT_HEADER_BOTTOM) < EPSILON
+    && Math.abs(positionedLine.y2 - MEASUREMENT_HEADER_BOTTOM) < EPSILON
+    && positionedLine.x1 <= 15 + EPSILON
+    && positionedLine.x2 >= 345 - EPSILON;
 }
 
 export default function App() {
@@ -533,8 +629,46 @@ export default function App() {
             );
           })}
 
+          <Rect
+            x={SYMBOL_SAVE_BUTTON.x}
+            y={SYMBOL_SAVE_BUTTON.y}
+            width={SYMBOL_SAVE_BUTTON.width}
+            height={SYMBOL_SAVE_BUTTON.height}
+            rx={SYMBOL_SAVE_BUTTON.height / 2}
+            ry={SYMBOL_SAVE_BUTTON.height / 2}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={1}
+          />
+
+          <Rect
+            x={SYMBOL_LIST_BUTTON.x}
+            y={SYMBOL_LIST_BUTTON.y}
+            width={SYMBOL_LIST_BUTTON.width}
+            height={SYMBOL_LIST_BUTTON.height}
+            rx={SYMBOL_LIST_BUTTON.height / 2}
+            ry={SYMBOL_LIST_BUTTON.height / 2}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={1}
+          />
+
           {dxfLines.filter((line) => !isHiddenLine(line)).map((line, index) => {
             const positionedLine = getLinePosition(line);
+
+            if (isLocationMergeLine(line)) {
+              return (
+                <Line
+                  key={`line-${index}`}
+                  x1={positionedLine.x1}
+                  y1={getShiftedY(229.571)}
+                  x2={positionedLine.x2}
+                  y2={positionedLine.y2}
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+              );
+            }
 
             return (
               <Line
@@ -549,7 +683,21 @@ export default function App() {
             );
           })}
 
-          {dxfTexts.filter((item) => !isMeasurementHeaderPart(item)).map((item, index) => {
+          <Line
+            x1={15}
+            y1={MEASUREMENT_HEADER_BOTTOM}
+            x2={70}
+            y2={MEASUREMENT_HEADER_BOTTOM}
+            stroke="#000000"
+            strokeWidth={1}
+          />
+
+          {dxfTexts
+            .filter((item) => !isMeasurementHeaderPart(item))
+            .filter((item) => !isHelperText(item))
+            .filter((item) => !isCountInputValue(item) && !isCountUnitText(item))
+            .filter((item) => !isMeasurementInputValue(item))
+            .map((item, index) => {
             const placement = getTextPlacement(item);
             const isTitle = item.layer === '5';
             const isScreenTitle = item.layer === '7' && Math.abs(item.y - ORIGINAL_SCREEN_TITLE_Y) < 2;
@@ -559,7 +707,9 @@ export default function App() {
             const recentText = isRecentText(item);
             const bottomButtonText = isGuideText(item) || isShareText(item) || isAdText(item);
             const photoShareText = isPhotoShareText(item);
-            const shouldLeftAlign = isLeftAlignedTableValue(item) || isLeftAlignedTradeValue(item);
+            const shouldLeftAlign = isLeftAlignedTableValue(item)
+              || isLeftAlignedTradeValue(item)
+              || isLocationInputValue(item);
             const shouldRightAlign = isCountInputValue(item);
             const shouldUnitLeftAlign = isCountUnitText(item);
             const isCentered = isTitle
@@ -567,7 +717,13 @@ export default function App() {
               || item.layer === '2'
               || (item.layer === '6' && !shouldLeftAlign && !shouldRightAlign && !shouldUnitLeftAlign);
             const isTableText = item.layer === '6';
-            const x = shouldLeftAlign ? 76 : shouldRightAlign ? 284 : shouldUnitLeftAlign ? 296 : placement.x;
+            const x = shouldLeftAlign
+              ? 76
+              : shouldRightAlign
+                ? 284
+                : shouldUnitLeftAlign
+                  ? 296
+                  : placement.x;
 
             return (
               <SvgText
@@ -586,7 +742,7 @@ export default function App() {
                 rotation={-item.rotate}
                 originX={placement.x}
                 originY={placement.y}>
-                {item.text}
+                {getDisplayText(item)}
               </SvgText>
             );
           })}
@@ -597,17 +753,77 @@ export default function App() {
               x={label.x}
               y={label.y}
               fill="#000000"
-              fontSize={MEASUREMENT_LABEL_SIZE}
+              fontSize={label.size}
               textAnchor="middle"
               alignmentBaseline="central">
-              <TSpan x={label.x} dy={-6}>
-                {label.lines[0]}
-              </TSpan>
-              <TSpan x={label.x} dy={12}>
-                {label.lines[1]}
-              </TSpan>
+              {label.lines.length === 1 ? (
+                <TSpan x={label.x} dy={0}>
+                  {label.lines[0]}
+                </TSpan>
+              ) : (
+                <>
+                  <TSpan x={label.x} dy={-6}>
+                    {label.lines[0]}
+                  </TSpan>
+                  <TSpan x={label.x} dy={12}>
+                    {label.lines[1]}
+                  </TSpan>
+                </>
+              )}
             </SvgText>
           ))}
+
+          <SvgText
+            x={SIGN_INPUT_CELL.x + 6}
+            y={(MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2}
+            fill="#000000"
+            fontSize={16}
+            textAnchor="start"
+            alignmentBaseline="central">
+            입력
+          </SvgText>
+
+          <SvgText
+            x={SIGN_INPUT_CELL.x + 6}
+            y={(MEASUREMENT_HEADER_BOTTOM + MEASUREMENT_INPUT_BOTTOM) / 2}
+            fill="#000000"
+            fontSize={16}
+            textAnchor="start"
+            alignmentBaseline="central">
+            입력
+          </SvgText>
+
+          <SvgText
+            x={42.5}
+            y={(MEASUREMENT_HEADER_BOTTOM + MEASUREMENT_INPUT_BOTTOM) / 2}
+            fill="#000000"
+            fontSize={16}
+            textAnchor="middle"
+            alignmentBaseline="central">
+            장  변
+          </SvgText>
+
+          <SvgText
+            x={SYMBOL_SAVE_BUTTON.x + SYMBOL_SAVE_BUTTON.width / 2}
+            y={SYMBOL_SAVE_BUTTON.y + SYMBOL_SAVE_BUTTON.height / 2}
+            fill="#000000"
+            fontSize={16}
+            fontWeight="700"
+            textAnchor="middle"
+            alignmentBaseline="central">
+            부호저장
+          </SvgText>
+
+          <SvgText
+            x={SYMBOL_LIST_BUTTON.x + SYMBOL_LIST_BUTTON.width / 2}
+            y={SYMBOL_LIST_BUTTON.y + SYMBOL_LIST_BUTTON.height / 2}
+            fill="#000000"
+            fontSize={16}
+            fontWeight="700"
+            textAnchor="middle"
+            alignmentBaseline="central">
+            부호목록
+          </SvgText>
         </Svg>
       </View>
     </View>
