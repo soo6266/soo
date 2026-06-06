@@ -33,6 +33,17 @@ const TABLE_ROW_Y = [
   SCREEN_TITLE_TOP + SCREEN_TITLE_HEIGHT + 180,
 ];
 const HORIZONTAL_REBAR_SPLIT_Y = TABLE_ROW_Y[5] + 25;
+const ORIGINAL_CAMERA_AREA_TOP = 424.571;
+const ORIGINAL_CAMERA_AREA_BOTTOM = 694.571;
+const CAMERA_AREA_HEIGHT = ORIGINAL_CAMERA_AREA_BOTTOM - ORIGINAL_CAMERA_AREA_TOP;
+const CAMERA_AREA_TOP = (BOARD_HEIGHT - CAMERA_AREA_HEIGHT) / 2;
+const CAMERA_AREA_BOTTOM = CAMERA_AREA_TOP + CAMERA_AREA_HEIGHT;
+const TABLE_SCALE = 0.5;
+const TABLE_SCALE_ORIGIN_X = 15;
+const TABLE_SCALE_ORIGIN_Y = TABLE_ROW_Y[0];
+const TABLE_TARGET_X = 5;
+const TABLE_TARGET_Y = CAMERA_AREA_BOTTOM - 5 - (TABLE_ROW_Y[6] - TABLE_ROW_Y[0]) * TABLE_SCALE;
+const TABLE_SCALE_TRANSFORM = `translate(${TABLE_TARGET_X}, ${TABLE_TARGET_Y}) scale(${TABLE_SCALE}) translate(${-TABLE_SCALE_ORIGIN_X}, ${-TABLE_SCALE_ORIGIN_Y})`;
 const DOCUMENT_TABLE_BOTTOM = getShiftedY(319.571);
 const HELPER_TEXT_Y = DOCUMENT_TABLE_BOTTOM + 10;
 const ALBUM_BUTTON = {
@@ -49,7 +60,7 @@ const SYMBOL_SAVE_BUTTON = {
 };
 const PHOTO_BUTTON = {
   x: (BOARD_WIDTH - 90) / 2,
-  y: DOCUMENT_TABLE_BOTTOM + 10,
+  y: CAMERA_AREA_BOTTOM + 70,
   width: 90,
   height: 35,
 };
@@ -140,8 +151,12 @@ const screens = {
     id: 'beamRebar',
     title: '\ucca0\uadfc(\ubcf4)',
   },
+  qualityPhoto: {
+    id: 'qualityPhoto',
+    title: '\uCCA0\uADFC(\uBCF4)\uCD2C\uC601',
+  },
 };
-const activeScreen = screens.beamRebar;
+const activeScreen = screens.qualityPhoto;
 
 const measurementLabels = [
   { x: 42.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, size: 16, lines: ['부  호'] },
@@ -211,35 +226,23 @@ function isAdButtonBounds(bounds: Bounds) {
 }
 
 function getCustomButtonBounds(bounds: Bounds) {
-  if (isAlbumButtonBounds(bounds)) {
-    return ALBUM_BUTTON;
-  }
-
   if (isPhotoButtonBounds(bounds)) {
     return PHOTO_BUTTON;
-  }
-
-  if (isRecentButtonBounds(bounds)) {
-    return RECENT_BUTTON;
-  }
-
-  if (isPhotoShareButtonBounds(bounds)) {
-    return PHOTO_SHARE_BUTTON;
-  }
-
-  if (isGuideButtonBounds(bounds)) {
-    return GUIDE_BUTTON;
   }
 
   if (isShareButtonBounds(bounds)) {
     return SHARE_BUTTON;
   }
 
-  if (isAdButtonBounds(bounds)) {
-    return AD_BUTTON;
-  }
-
   return null;
+}
+
+function isHiddenButtonBounds(bounds: Bounds) {
+  return isAlbumButtonBounds(bounds)
+    || isRecentButtonBounds(bounds)
+    || isPhotoShareButtonBounds(bounds)
+    || isGuideButtonBounds(bounds)
+    || isAdButtonBounds(bounds);
 }
 
 function getBounds(points: number[][]): Bounds {
@@ -379,10 +382,18 @@ function findTableCellCenter(x: number, y: number) {
 
 function getDisplayText(item: (typeof dxfTexts)[number]) {
   if (item.layer === '7' && Math.abs(item.y - ORIGINAL_SCREEN_TITLE_Y) < 2) {
+    if (activeScreen.id === 'qualityPhoto') {
+      return '';
+    }
+
     return activeScreen.title;
   }
 
   if (isLeftAlignedTradeValue(item)) {
+    if (activeScreen.id === 'qualityPhoto') {
+      return '';
+    }
+
     return activeScreen.title;
   }
 
@@ -392,6 +403,10 @@ function getDisplayText(item: (typeof dxfTexts)[number]) {
 
   if (item.layer === '6' && item.text === '\uD68C\uC0AC\uBA85') {
     return '\uD558\uBD80\uADFC';
+  }
+
+  if (isShareText(item)) {
+    return '\uD648';
   }
 
   return item.text;
@@ -502,6 +517,14 @@ function isPhotoShareText(item: (typeof dxfTexts)[number]) {
   return item.layer === '2' && item.text === '사진공유';
 }
 
+function isHiddenButtonText(item: (typeof dxfTexts)[number]) {
+  return isAlbumText(item)
+    || isRecentText(item)
+    || isPhotoShareText(item)
+    || isGuideText(item)
+    || isAdText(item);
+}
+
 function isLeftAlignedTableValue(item: (typeof dxfTexts)[number]) {
   return item.layer === '6'
     && item.text === '입력'
@@ -586,6 +609,10 @@ function getShapePoints(polyline: (typeof dxfPolylines)[number]) {
     return polyline.points.map(([x, y]) => [x, y + AD_AREA_OFFSET]);
   }
 
+  if (polyline.layer === '4') {
+    return polyline.points.map(([x, y]) => [x, CAMERA_AREA_TOP + (y - ORIGINAL_CAMERA_AREA_TOP)]);
+  }
+
   return polyline.points.map(([x, y]) => [x, getShiftedY(y)]);
 }
 
@@ -653,11 +680,15 @@ export default function App() {
           preserveAspectRatio="xMidYMid meet">
           <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
 
-          {dxfPolylines.map((polyline, index) => {
+          {dxfPolylines.filter((polyline) => polyline.layer !== '9').map((polyline, index) => {
             const points = getShapePoints(polyline);
             const bounds = getBounds(points);
 
             if (polyline.closed && polyline.layer === '2') {
+              if (isHiddenButtonBounds(bounds)) {
+                return null;
+              }
+
               const customButton = getCustomButtonBounds(bounds);
 
               if (customButton) {
@@ -703,33 +734,10 @@ export default function App() {
                 fill="none"
                 stroke="#000000"
                 strokeWidth={1}
+                transform={polyline.layer === '6' ? TABLE_SCALE_TRANSFORM : undefined}
               />
             );
           })}
-
-          <Rect
-            x={SYMBOL_SAVE_BUTTON.x}
-            y={SYMBOL_SAVE_BUTTON.y}
-            width={SYMBOL_SAVE_BUTTON.width}
-            height={SYMBOL_SAVE_BUTTON.height}
-            rx={SYMBOL_SAVE_BUTTON.height / 2}
-            ry={SYMBOL_SAVE_BUTTON.height / 2}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={1}
-          />
-
-          <Rect
-            x={SYMBOL_LIST_BUTTON.x}
-            y={SYMBOL_LIST_BUTTON.y}
-            width={SYMBOL_LIST_BUTTON.width}
-            height={SYMBOL_LIST_BUTTON.height}
-            rx={SYMBOL_LIST_BUTTON.height / 2}
-            ry={SYMBOL_LIST_BUTTON.height / 2}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={1}
-          />
 
           {dxfLines.filter((line) => !isHiddenLine(line)).map((line, index) => {
             const positionedLine = getLinePosition(line);
@@ -744,6 +752,7 @@ export default function App() {
                   y2={positionedLine.y2}
                   stroke="#000000"
                   strokeWidth={1}
+                  transform={TABLE_SCALE_TRANSFORM}
                 />
               );
             }
@@ -757,6 +766,7 @@ export default function App() {
                 y2={positionedLine.y2}
                 stroke="#000000"
                 strokeWidth={1}
+                transform={TABLE_SCALE_TRANSFORM}
               />
             );
           })}
@@ -768,6 +778,7 @@ export default function App() {
             y2={MEASUREMENT_HEADER_BOTTOM}
             stroke="#000000"
             strokeWidth={1}
+            transform={TABLE_SCALE_TRANSFORM}
           />
 
           <Line
@@ -777,6 +788,7 @@ export default function App() {
             y2={MEASUREMENT_HEADER_BOTTOM}
             stroke="#000000"
             strokeWidth={1}
+            transform={TABLE_SCALE_TRANSFORM}
           />
 
           <Line
@@ -786,6 +798,7 @@ export default function App() {
             y2={MEASUREMENT_HEADER_BOTTOM}
             stroke="#000000"
             strokeWidth={1}
+            transform={TABLE_SCALE_TRANSFORM}
           />
 
           <Line
@@ -795,9 +808,13 @@ export default function App() {
             y2={HORIZONTAL_REBAR_SPLIT_Y}
             stroke="#000000"
             strokeWidth={1}
+            transform={TABLE_SCALE_TRANSFORM}
           />
 
           {dxfTexts
+            .filter((item) => item.layer !== '5')
+            .filter((item) => !(item.layer === '7' && item.y < 120))
+            .filter((item) => !isHiddenButtonText(item))
             .filter((item) => !isMeasurementHeaderPart(item))
             .filter((item) => !isHelperText(item))
             .filter((item) => !isCountInputValue(item) && !isCountUnitText(item))
@@ -846,7 +863,8 @@ export default function App() {
                 }
                 rotation={-item.rotate}
                 originX={placement.x}
-                originY={placement.y}>
+                originY={placement.y}
+                transform={item.layer === '6' ? TABLE_SCALE_TRANSFORM : undefined}>
                 {getDisplayText(item)}
               </SvgText>
             );
@@ -860,7 +878,8 @@ export default function App() {
               fill="#000000"
               fontSize={label.size}
               textAnchor="middle"
-              alignmentBaseline="central">
+              alignmentBaseline="central"
+              transform={TABLE_SCALE_TRANSFORM}>
               {label.lines.length === 1 ? (
                 <TSpan x={label.x} dy={0}>
                   {label.lines[0]}
@@ -884,7 +903,8 @@ export default function App() {
             fill="#000000"
             fontSize={16}
             textAnchor="start"
-            alignmentBaseline="central">
+            alignmentBaseline="central"
+            transform={TABLE_SCALE_TRANSFORM}>
             입력
           </SvgText>
 
@@ -894,7 +914,8 @@ export default function App() {
             fill="#000000"
             fontSize={16}
             textAnchor="middle"
-            alignmentBaseline="central">
+            alignmentBaseline="central"
+            transform={TABLE_SCALE_TRANSFORM}>
             규격
           </SvgText>
 
@@ -904,7 +925,8 @@ export default function App() {
             fill="#000000"
             fontSize={16}
             textAnchor="middle"
-            alignmentBaseline="central">
+            alignmentBaseline="central"
+            transform={TABLE_SCALE_TRANSFORM}>
             입력
           </SvgText>
 
@@ -914,7 +936,8 @@ export default function App() {
             fill="#000000"
             fontSize={16}
             textAnchor="start"
-            alignmentBaseline="central">
+            alignmentBaseline="central"
+            transform={TABLE_SCALE_TRANSFORM}>
             입력
           </SvgText>
 
@@ -924,7 +947,8 @@ export default function App() {
             fill="#000000"
             fontSize={16}
             textAnchor="middle"
-            alignmentBaseline="central">
+            alignmentBaseline="central"
+            transform={TABLE_SCALE_TRANSFORM}>
             상부근
           </SvgText>
 
@@ -934,7 +958,8 @@ export default function App() {
             fill="#000000"
             fontSize={16}
             textAnchor="middle"
-            alignmentBaseline="central">
+            alignmentBaseline="central"
+            transform={TABLE_SCALE_TRANSFORM}>
             전단근
           </SvgText>
 
@@ -944,31 +969,11 @@ export default function App() {
             fill="#000000"
             fontSize={16}
             textAnchor="start"
-            alignmentBaseline="central">
+            alignmentBaseline="central"
+            transform={TABLE_SCALE_TRANSFORM}>
             입력
           </SvgText>
 
-          <SvgText
-            x={SYMBOL_SAVE_BUTTON.x + SYMBOL_SAVE_BUTTON.width / 2}
-            y={SYMBOL_SAVE_BUTTON.y + SYMBOL_SAVE_BUTTON.height / 2}
-            fill="#000000"
-            fontSize={16}
-            fontWeight="700"
-            textAnchor="middle"
-            alignmentBaseline="central">
-            부호저장
-          </SvgText>
-
-          <SvgText
-            x={SYMBOL_LIST_BUTTON.x + SYMBOL_LIST_BUTTON.width / 2}
-            y={SYMBOL_LIST_BUTTON.y + SYMBOL_LIST_BUTTON.height / 2}
-            fill="#000000"
-            fontSize={16}
-            fontWeight="700"
-            textAnchor="middle"
-            alignmentBaseline="central">
-            부호목록
-          </SvgText>
         </Svg>
       </View>
     </View>
