@@ -151,12 +151,17 @@ const screens = {
     id: 'beamRebar',
     title: '\ucca0\uadfc(\ubcf4)',
   },
+  beamRebarPhoto: {
+    id: 'beamRebarPhoto',
+    title: '\uCCA0\uADFC(\uBCF4)\uCD2C\uC601',
+  },
   qualityPhoto: {
     id: 'qualityPhoto',
-    title: '\uCCA0\uADFC(\uBCF4)\uCD2C\uC601',
+    title: '\uD488\uC9C8\uC2DC\uD5D8\uCD2C\uC601',
   },
 };
 const activeScreen = screens.qualityPhoto;
+const SHOW_DOCUMENT_TABLE = false;
 
 const measurementLabels = [
   { x: 42.5, y: (MEASUREMENT_HEADER_TOP + MEASUREMENT_HEADER_BOTTOM) / 2, size: 16, lines: ['부  호'] },
@@ -743,6 +748,10 @@ export default function App() {
               );
             }
 
+            if (polyline.layer === '6' && !SHOW_DOCUMENT_TABLE) {
+              return null;
+            }
+
             return (
               <Polygon
                 key={`polyline-${index}`}
@@ -755,7 +764,7 @@ export default function App() {
             );
           })}
 
-          {dxfLines.filter((line) => !isHiddenLine(line)).map((line, index) => {
+          {SHOW_DOCUMENT_TABLE && dxfLines.filter((line) => !isHiddenLine(line)).map((line, index) => {
             const positionedLine = getLinePosition(line);
 
             if (isLocationMergeLine(line)) {
@@ -787,47 +796,51 @@ export default function App() {
             );
           })}
 
-          <Line
-            x1={15}
-            y1={MEASUREMENT_HEADER_BOTTOM}
-            x2={70}
-            y2={MEASUREMENT_HEADER_BOTTOM}
-            stroke="#000000"
-            strokeWidth={1}
-            transform={TABLE_SCALE_TRANSFORM}
-          />
+          {SHOW_DOCUMENT_TABLE && (
+            <>
+              <Line
+                x1={15}
+                y1={MEASUREMENT_HEADER_BOTTOM}
+                x2={70}
+                y2={MEASUREMENT_HEADER_BOTTOM}
+                stroke="#000000"
+                strokeWidth={1}
+                transform={TABLE_SCALE_TRANSFORM}
+              />
 
-          <Line
-            x1={SIGN_SPEC_CELL.x}
-            y1={MEASUREMENT_HEADER_TOP}
-            x2={SIGN_SPEC_CELL.x}
-            y2={MEASUREMENT_HEADER_BOTTOM}
-            stroke="#000000"
-            strokeWidth={1}
-            transform={TABLE_SCALE_TRANSFORM}
-          />
+              <Line
+                x1={SIGN_SPEC_CELL.x}
+                y1={MEASUREMENT_HEADER_TOP}
+                x2={SIGN_SPEC_CELL.x}
+                y2={MEASUREMENT_HEADER_BOTTOM}
+                stroke="#000000"
+                strokeWidth={1}
+                transform={TABLE_SCALE_TRANSFORM}
+              />
 
-          <Line
-            x1={SIGN_SECOND_INPUT.x}
-            y1={MEASUREMENT_HEADER_TOP}
-            x2={SIGN_SECOND_INPUT.x}
-            y2={MEASUREMENT_HEADER_BOTTOM}
-            stroke="#000000"
-            strokeWidth={1}
-            transform={TABLE_SCALE_TRANSFORM}
-          />
+              <Line
+                x1={SIGN_SECOND_INPUT.x}
+                y1={MEASUREMENT_HEADER_TOP}
+                x2={SIGN_SECOND_INPUT.x}
+                y2={MEASUREMENT_HEADER_BOTTOM}
+                stroke="#000000"
+                strokeWidth={1}
+                transform={TABLE_SCALE_TRANSFORM}
+              />
 
-          <Line
-            x1={15}
-            y1={HORIZONTAL_REBAR_SPLIT_Y}
-            x2={345}
-            y2={HORIZONTAL_REBAR_SPLIT_Y}
-            stroke="#000000"
-            strokeWidth={1}
-            transform={TABLE_SCALE_TRANSFORM}
-          />
+              <Line
+                x1={15}
+                y1={HORIZONTAL_REBAR_SPLIT_Y}
+                x2={345}
+                y2={HORIZONTAL_REBAR_SPLIT_Y}
+                stroke="#000000"
+                strokeWidth={1}
+                transform={TABLE_SCALE_TRANSFORM}
+              />
+            </>
+          )}
 
-          {dxfTexts
+          {SHOW_DOCUMENT_TABLE && dxfTexts
             .filter((item) => item.layer !== '5')
             .filter((item) => !(item.layer === '7' && item.y < 120))
             .filter((item) => !isHiddenButtonText(item))
@@ -887,7 +900,7 @@ export default function App() {
             );
           })}
 
-          {measurementLabels.map((label, index) => (
+          {SHOW_DOCUMENT_TABLE && measurementLabels.map((label, index) => (
             <SvgText
               key={`measurement-label-${index}`}
               x={label.x}
@@ -914,37 +927,63 @@ export default function App() {
             </SvgText>
           ))}
 
+          {SHOW_DOCUMENT_TABLE && (
+            <>
+              <SvgText
+                x={SIGN_SPEC_CELL.x + SIGN_SPEC_CELL.width / 2}
+                y={SIGN_ROW_Y}
+                fill="#000000"
+                fontSize={16}
+                textAnchor="middle"
+                alignmentBaseline="central"
+                transform={TABLE_SCALE_TRANSFORM}>
+                규격
+              </SvgText>
+
+              <SvgText
+                x={42.5}
+                y={(MEASUREMENT_HEADER_BOTTOM + MEASUREMENT_INPUT_BOTTOM) / 2}
+                fill="#000000"
+                fontSize={16}
+                textAnchor="middle"
+                alignmentBaseline="central"
+                transform={TABLE_SCALE_TRANSFORM}>
+                상부근
+              </SvgText>
+
+              <SvgText
+                x={42.5}
+                y={(HORIZONTAL_REBAR_SPLIT_Y + TABLE_ROW_Y[6]) / 2}
+                fill="#000000"
+                fontSize={16}
+                textAnchor="middle"
+                alignmentBaseline="central"
+                transform={TABLE_SCALE_TRANSFORM}>
+                전단근
+              </SvgText>
+            </>
+          )}
+
           <SvgText
-            x={SIGN_SPEC_CELL.x + SIGN_SPEC_CELL.width / 2}
-            y={SIGN_ROW_Y}
+            x={PHOTO_BUTTON.x + PHOTO_BUTTON.width / 2}
+            y={PHOTO_BUTTON.y + PHOTO_BUTTON.height / 2}
             fill="#000000"
             fontSize={16}
+            fontWeight="700"
             textAnchor="middle"
-            alignmentBaseline="central"
-            transform={TABLE_SCALE_TRANSFORM}>
-            규격
+            alignmentBaseline="central">
+            사진찍기
           </SvgText>
 
           <SvgText
-            x={42.5}
-            y={(MEASUREMENT_HEADER_BOTTOM + MEASUREMENT_INPUT_BOTTOM) / 2}
+            x={SHARE_BUTTON.x + SHARE_BUTTON.width / 2}
+            y={SHARE_BUTTON.y + SHARE_BUTTON.height / 2}
             fill="#000000"
             fontSize={16}
+            fontWeight="700"
             textAnchor="middle"
-            alignmentBaseline="central"
-            transform={TABLE_SCALE_TRANSFORM}>
-            상부근
-          </SvgText>
-
-          <SvgText
-            x={42.5}
-            y={(HORIZONTAL_REBAR_SPLIT_Y + TABLE_ROW_Y[6]) / 2}
-            fill="#000000"
-            fontSize={16}
-            textAnchor="middle"
-            alignmentBaseline="central"
-            transform={TABLE_SCALE_TRANSFORM}>
-            전단근
+            alignmentBaseline="central">
+            홈
           </SvgText>
 
         </Svg>
