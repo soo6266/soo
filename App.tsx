@@ -45,12 +45,13 @@ import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: ActiveScreenKey = 'beamRebarPhoto';
+const ACTIVE_SCREEN: ActiveScreenKey = 'boardSelect';
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
 const TITLE_CENTER_Y = TITLE_AREA_TOP + TITLE_AREA_HEIGHT / 2;
 const AD_AREA_TOP = TITLE_AREA_TOP + TITLE_AREA_HEIGHT;
+const AD_AREA_HEIGHT = 60;
 const BOARD_NAME_AREA_TOP = AD_AREA_TOP + 60;
 const BOARD_NAME_AREA_HEIGHT = 30;
 const BOARD_NAME_FONT_SIZE = 16;
@@ -99,7 +100,8 @@ type PhotoScreenKey =
   | 'wallRebarPhoto'
   | 'columnRebarPhoto'
   | 'beamRebarPhoto';
-type ActiveScreenKey = DocumentScreenKey | PhotoScreenKey;
+type BoardSelectScreenKey = 'boardSelect';
+type ActiveScreenKey = DocumentScreenKey | PhotoScreenKey | BoardSelectScreenKey;
 
 const DOCUMENT_SCREENS = {
   quality: {
@@ -235,6 +237,23 @@ const BEAM_REBAR_PHOTO_TABLE_LEFT = CAMERA_AREA.x + 5;
 const BEAM_REBAR_PHOTO_TABLE_BOTTOM = CAMERA_AREA.y + CAMERA_AREA.height - 5;
 const BEAM_REBAR_PHOTO_TABLE_SOURCE_LEFT = DOCUMENT_TABLE.x;
 const BEAM_REBAR_PHOTO_TABLE_SOURCE_BOTTOM = DOCUMENT_TABLE_BOTTOM_Y;
+const BOARD_SELECT_TITLE_AREA_TOP = AD_AREA_TOP + AD_AREA_HEIGHT;
+const BOARD_SELECT_TITLE_AREA_HEIGHT = 50;
+const BOARD_SELECT_TITLE_AREA_BOTTOM = BOARD_SELECT_TITLE_AREA_TOP + BOARD_SELECT_TITLE_AREA_HEIGHT;
+const BOARD_SELECT_TITLE_CENTER_Y = BOARD_SELECT_TITLE_AREA_TOP + BOARD_SELECT_TITLE_AREA_HEIGHT / 2;
+const BOARD_SELECT_BUTTON_WIDTH = 200;
+const BOARD_SELECT_BUTTON_HEIGHT = 35;
+const BOARD_SELECT_BUTTON_X = (BOARD_WIDTH - BOARD_SELECT_BUTTON_WIDTH) / 2;
+const BOARD_SELECT_BUTTON_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM + 60;
+const BOARD_SELECT_BUTTON_GAP = 20;
+const BOARD_SELECT_BUTTONS = [
+  '콘크리트 품질시험',
+  '철근검측 - 기초',
+  '철근검측 - 스라브',
+  '철근검측 - 벽체',
+  '철근검측 - 기둥',
+  '철근검측 - 보',
+];
 
 const PHOTO_BUTTON = {
   x: (BOARD_WIDTH - 70) / 2,
@@ -274,8 +293,12 @@ function isPhotoScreenKey(screenKey: ActiveScreenKey): screenKey is PhotoScreenK
   return Object.prototype.hasOwnProperty.call(PHOTO_SCREENS, screenKey);
 }
 
+function isBoardSelectScreenKey(screenKey: ActiveScreenKey): screenKey is BoardSelectScreenKey {
+  return screenKey === 'boardSelect';
+}
+
 function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentScreenKey {
-  return !isPhotoScreenKey(screenKey);
+  return !isPhotoScreenKey(screenKey) && !isBoardSelectScreenKey(screenKey);
 }
 
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
@@ -1243,6 +1266,135 @@ export default function App() {
   const documentLines = activeDocumentScreen && documentScreen
     ? getDocumentLines(activeDocumentScreen, documentScreen.lines)
     : [];
+
+  if (ACTIVE_SCREEN === 'boardSelect') {
+    const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
+
+    return (
+      <View style={styles.qualityScreen}>
+        <StatusBar hidden />
+        <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet">
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect
+              x={0}
+              y={0}
+              width={BOARD_WIDTH}
+              height={BOARD_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Rect
+              x={0}
+              y={AD_AREA_TOP}
+              width={BOARD_WIDTH}
+              height={AD_AREA_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Line
+              x1={0}
+              y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
+              x2={BOARD_WIDTH}
+              y2={BOARD_SELECT_TITLE_AREA_BOTTOM}
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <SvgText
+              x={BOARD_WIDTH / 2}
+              y={BOARD_SELECT_TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={22}
+              fontWeight="700"
+              textAnchor="middle"
+              alignmentBaseline="central">
+              보드판 선택
+            </SvgText>
+            <SvgText
+              x={18.306}
+              y={documentY(66.305)}
+              fill="#000000"
+              fontSize={7.86}
+              textAnchor="start"
+              alignmentBaseline="central">
+              [광고영역 PLaceholder]
+            </SvgText>
+            <SvgText
+              x={18.306}
+              y={documentY(93.885)}
+              fill="#000000"
+              fontSize={7.86}
+              textAnchor="start"
+              alignmentBaseline="central">
+              Admob banner
+            </SvgText>
+
+            {BOARD_SELECT_BUTTONS.map((label, index) => {
+              const y = BOARD_SELECT_BUTTON_TOP + index * (BOARD_SELECT_BUTTON_HEIGHT + BOARD_SELECT_BUTTON_GAP);
+
+              return (
+                <G key={`board-select-button-${label}`}>
+                  <Rect
+                    x={BOARD_SELECT_BUTTON_X}
+                    y={y}
+                    width={BOARD_SELECT_BUTTON_WIDTH}
+                    height={BOARD_SELECT_BUTTON_HEIGHT}
+                    rx={BOARD_SELECT_BUTTON_HEIGHT / 2}
+                    ry={BOARD_SELECT_BUTTON_HEIGHT / 2}
+                    fill="none"
+                    stroke="#000000"
+                    strokeWidth={1}
+                  />
+                  <SvgText
+                    x={BOARD_SELECT_BUTTON_X + BOARD_SELECT_BUTTON_WIDTH / 2}
+                    y={y + BOARD_SELECT_BUTTON_HEIGHT / 2}
+                    fill="#000000"
+                    fontSize={18}
+                    fontWeight="700"
+                    textAnchor="middle"
+                    alignmentBaseline="central">
+                    {label}
+                  </SvgText>
+                </G>
+              );
+            })}
+
+            {appShareButton ? (
+              <G>
+                <Rect
+                  x={appShareButton.x}
+                  y={FOOTER_ACTION_BUTTON_TOP}
+                  width={PRIMARY_ACTION_BUTTON_WIDTH}
+                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <SvgText
+                  x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="#000000"
+                  fontSize={16}
+                  fontWeight="700"
+                  textAnchor="middle"
+                  alignmentBaseline="central">
+                  홈
+                </SvgText>
+              </G>
+            ) : null}
+          </Svg>
+        </View>
+      </View>
+    );
+  }
 
   if (documentScreen && activeDocumentScreen) {
     return (
