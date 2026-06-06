@@ -45,7 +45,7 @@ import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: ActiveScreenKey = 'siteSelect';
+const ACTIVE_SCREEN: ActiveScreenKey = 'recentRecords';
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
@@ -102,7 +102,13 @@ type PhotoScreenKey =
   | 'beamRebarPhoto';
 type BoardSelectScreenKey = 'boardSelect';
 type SiteSelectScreenKey = 'siteSelect';
-type ActiveScreenKey = DocumentScreenKey | PhotoScreenKey | BoardSelectScreenKey | SiteSelectScreenKey;
+type RecentRecordsScreenKey = 'recentRecords';
+type ActiveScreenKey =
+  | DocumentScreenKey
+  | PhotoScreenKey
+  | BoardSelectScreenKey
+  | SiteSelectScreenKey
+  | RecentRecordsScreenKey;
 
 const DOCUMENT_SCREENS = {
   quality: {
@@ -309,8 +315,15 @@ function isSiteSelectScreenKey(screenKey: ActiveScreenKey): screenKey is SiteSel
   return screenKey === 'siteSelect';
 }
 
+function isRecentRecordsScreenKey(screenKey: ActiveScreenKey): screenKey is RecentRecordsScreenKey {
+  return screenKey === 'recentRecords';
+}
+
 function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentScreenKey {
-  return !isPhotoScreenKey(screenKey) && !isBoardSelectScreenKey(screenKey) && !isSiteSelectScreenKey(screenKey);
+  return !isPhotoScreenKey(screenKey)
+    && !isBoardSelectScreenKey(screenKey)
+    && !isSiteSelectScreenKey(screenKey)
+    && !isRecentRecordsScreenKey(screenKey);
 }
 
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
@@ -1537,10 +1550,141 @@ export default function App() {
                   fontWeight="700"
                   textAnchor="middle"
                   alignmentBaseline="central">
-                  홈
+                  앨범보기
                 </SvgText>
               </G>
             ) : null}
+          </Svg>
+        </View>
+      </View>
+    );
+  }
+
+  if (ACTIVE_SCREEN === 'recentRecords') {
+    const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
+
+    return (
+      <View style={styles.qualityScreen}>
+        <StatusBar hidden />
+        <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet">
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect
+              x={0}
+              y={0}
+              width={BOARD_WIDTH}
+              height={BOARD_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <SvgText
+              x={BOARD_WIDTH / 2}
+              y={TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={18}
+              fontWeight="700"
+              textAnchor="middle"
+              alignmentBaseline="central">
+              최근기록
+            </SvgText>
+            <Rect
+              x={0}
+              y={AD_AREA_TOP}
+              width={BOARD_WIDTH}
+              height={AD_AREA_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Line
+              x1={0}
+              y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
+              x2={BOARD_WIDTH}
+              y2={BOARD_SELECT_TITLE_AREA_BOTTOM}
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <SvgText
+              x={20}
+              y={BOARD_SELECT_TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={18}
+              fontWeight="700"
+              textAnchor="start"
+              alignmentBaseline="central">
+              품목명
+            </SvgText>
+            <SvgText
+              x={BOARD_WIDTH - 20}
+              y={BOARD_SELECT_TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={18}
+              fontWeight="700"
+              textAnchor="end"
+              alignmentBaseline="central">
+              보드판명
+            </SvgText>
+            <SvgText
+              x={18.306}
+              y={documentY(66.305)}
+              fill="#000000"
+              fontSize={7.86}
+              textAnchor="start"
+              alignmentBaseline="central">
+              [광고영역 PLaceholder]
+            </SvgText>
+            <SvgText
+              x={18.306}
+              y={documentY(93.885)}
+              fill="#000000"
+              fontSize={7.86}
+              textAnchor="start"
+              alignmentBaseline="central">
+              Admob banner
+            </SvgText>
+            <Line
+              x1={0}
+              y1={BOARD_SELECT_HOME_DIVIDER_Y}
+              x2={BOARD_WIDTH}
+              y2={BOARD_SELECT_HOME_DIVIDER_Y}
+              stroke="#000000"
+              strokeWidth={1}
+            />
+
+            {[
+              { key: 'select-mode', label: '선택모드', x: 20 },
+              { key: 'home', label: '홈', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
+              { key: 'delete-selected', label: '선택삭제', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+            ].map((button) => (
+              <G key={`recent-records-action-${button.key}`}>
+                <Rect
+                  x={button.x}
+                  y={FOOTER_ACTION_BUTTON_TOP}
+                  width={PRIMARY_ACTION_BUTTON_WIDTH}
+                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <SvgText
+                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="#000000"
+                  fontSize={16}
+                  fontWeight="700"
+                  textAnchor="middle"
+                  alignmentBaseline="central">
+                  {button.label}
+                </SvgText>
+              </G>
+            ))}
           </Svg>
         </View>
       </View>
