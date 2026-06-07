@@ -1,0 +1,161 @@
+import { BoardKey, PhotoBoardKey, nowIsoString } from './schema';
+import { getAppDatabaseAsync } from './database';
+
+export type PhotoRecord = {
+  id: number;
+  boardKey: BoardKey;
+  photoScreenKey: PhotoBoardKey;
+  siteName: string | null;
+  fileName: string;
+  fileUri: string;
+  width: number | null;
+  height: number | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+export type NewPhotoRecord = {
+  boardKey: BoardKey;
+  photoScreenKey: PhotoBoardKey;
+  siteName?: string | null;
+  fileName: string;
+  fileUri: string;
+  width?: number | null;
+  height?: number | null;
+  metadata?: Record<string, unknown> | null;
+};
+
+type PhotoRecordRow = {
+  id: number;
+  board_key: BoardKey;
+  photo_screen_key: PhotoBoardKey;
+  site_name: string | null;
+  file_name: string;
+  file_uri: string;
+  width: number | null;
+  height: number | null;
+  metadata_json: string | null;
+  created_at: string;
+};
+
+function parseMetadata(metadataJson: string | null): Record<string, unknown> | null {
+  if (!metadataJson) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(metadataJson) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function mapPhotoRecordRow(row: PhotoRecordRow): PhotoRecord {
+  return {
+    id: row.id,
+    boardKey: row.board_key,
+    photoScreenKey: row.photo_screen_key,
+    siteName: row.site_name,
+    fileName: row.file_name,
+    fileUri: row.file_uri,
+    width: row.width,
+    height: row.height,
+    metadata: parseMetadata(row.metadata_json),
+    createdAt: row.created_at,
+  };
+}
+
+export function createPhotoFileName(boardKey: BoardKey, createdAt = new Date()) {
+  const timestamp = createdAt
+    .toISOString()
+    .replace(/[-:.TZ]/g, '')
+    .slice(0, 14);
+
+  return `${boardKey}_${timestamp}.jpg`;
+}
+
+export async function savePhotoRecord(photo: NewPhotoRecord) {
+  const database = await getAppDatabaseAsync();
+  const createdAt = nowIsoString();
+
+  await database.runAsync(
+    `INSERT INTO photos (
+       board_key,
+       photo_screen_key,
+       site_name,
+       file_name,
+       file_uri,
+       width,
+       height,
+       metadata_json,
+       created_at
+     )
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    photo.boardKey,
+    photo.photoScreenKey,
+    photo.siteName ?? null,
+    photo.fileName,
+    photo.fileUri,
+    photo.width ?? null,
+    photo.height ?? null,
+    photo.metadata ? JSON.stringify(photo.metadata) : null,
+    createdAt,
+  );
+}
+
+export async function loadPhotoRecords(
+  boardKey?: BoardKey,
+  siteName?: string | null,
+): Promise<PhotoRecord[]> {
+  const database = await getAppDatabaseAsync();
+
+  if (boardKey && siteName) {
+    const rows = await database.getAllAsync<PhotoRecordRow>(
+      `SELECT id, board_key, photo_screen_key, site_name, file_name, file_uri, width, height, metadata_json, created_at
+       FROM photos
+       WHERE board_key = ? AND site_name = ?
+       ORDER BY created_at DESC`,
+      boardKey,
+      siteName,
+    );
+
+    return rows.map(mapPhotoRecordRow);
+  }
+
+  if (boardKey) {
+    const rows = await database.getAllAsync<PhotoRecordRow>(
+      `SELECT id, board_key, photo_screen_key, site_name, file_name, file_uri, width, height, metadata_json, created_at
+       FROM photos
+       WHERE board_key = ?
+       ORDER BY created_at DESC`,
+      boardKey,
+    );
+
+    return rows.map(mapPhotoRecordRow);
+  }
+
+  const rows = await database.getAllAsync<PhotoRecordRow>(
+    `SELECT id, board_key, photo_screen_key, site_name, file_name, file_uri, width, height, metadata_json, created_at
+     FROM photos
+     ORDER BY created_at DESC`,
+  );
+
+  return rows.map(mapPhotoRecordRow);
+}
+
+export async function deletePhotoRecords(photoIds: number[]) {
+  if (photoIds.length === 0) {
+    return;
+  }
+
+  const database = await getAppDatabaseAsync();
+  const placeholders = photoIds.map(() => '?').join(', ');
+
+  await database.runAsync(
+    `DELETE FROM photos WHERE id IN (${placeholders})`,
+    ...photoIds,
+  );
+}

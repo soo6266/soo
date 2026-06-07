@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Image,
-  Modal,
+  Keyboard,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -10,6 +11,10 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { CameraView } from 'expo-camera';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as MediaLibrary from 'expo-media-library';
+import * as Sharing from 'expo-sharing';
 import Svg, {
   Defs,
   G,
@@ -79,14 +84,25 @@ import {
   deleteRecentRecords,
   loadRecentRecords,
   saveRecentRecord,
+  seedDefaultRecentRecordsIfNeeded,
   type RecentRecord,
 } from './src/storage/recentRecords';
 import {
   deleteSymbolRecords,
+  hasSymbolRecord,
   loadSymbolRecords,
   saveSymbolRecord,
   type SymbolRecord,
 } from './src/storage/symbolRecords';
+import {
+  createPhotoFileName,
+  deletePhotoRecords,
+  loadPhotoRecords,
+  savePhotoRecord,
+  type PhotoRecord,
+} from './src/storage/photos';
+import { requestCapturePermissions } from './src/storage/permissions';
+import { loadSelectedSiteName, loadSiteNames, saveSelectedSiteName } from './src/storage/sites';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
@@ -144,6 +160,7 @@ const FOOTER_ACTION_BUTTONS = [
   { key: 'app-share', label: '앱공유', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
   { key: 'remove-ad', label: 'AD제거', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
 ];
+const KOREAN_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const WALL_REBAR_ROW_Y = [139.571, 169.571, 194.571, 219.571, 244.571, 269.571, 294.571, 319.571];
 const WALL_REBAR_HORIZONTAL_SPLIT_Y = 294.571;
 const COMPACT_REBAR_ROW_Y = [139.571, 169.571, 194.571, 219.571, 244.571, 269.571, 294.571, 319.571];
@@ -300,7 +317,7 @@ const DOCUMENT_INPUT_FIELD_TARGETS: Record<DocumentScreenKey, DocumentInputField
   quality: [
     { key: 'site-name', fieldKey: 'siteName', left: 70, top: 139.571, right: 345, bottom: 169.571 },
     { key: 'spec', fieldKey: 'spec', left: 70, top: 199.571, right: 235, bottom: 229.571 },
-    { key: 'count', fieldKey: 'count', left: 235, top: 199.571, right: 345, bottom: 229.571 },
+    { key: 'count', fieldKey: 'count', left: 235, top: 199.571, right: 290, bottom: 229.571 },
     { key: 'concrete-temperature', fieldKey: 'concreteTemperature', left: 15, top: 259.571, right: 70, bottom: 289.571 },
     { key: 'air-temperature', fieldKey: 'airTemperature', left: 70, top: 259.571, right: 125, bottom: 289.571 },
     { key: 'slump', fieldKey: 'slump', left: 125, top: 259.571, right: 180, bottom: 289.571 },
@@ -420,6 +437,14 @@ const SITE_SELECT_FILTER_BUTTON = {
   width: 100,
   height: 30,
 };
+const RECENT_RECORD_CAPSULE_X = 10;
+const RECENT_RECORD_CAPSULE_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM + 20;
+const RECENT_RECORD_CAPSULE_HEIGHT = 30;
+const RECENT_RECORD_CAPSULE_MIN_WIDTH = 100;
+const RECENT_RECORD_CAPSULE_PADDING_X = 10;
+const RECENT_RECORD_CAPSULE_GAP = 10;
+const RECENT_RECORD_CAPSULE_ROW_GAP = 10;
+const RECENT_RECORD_CAPSULE_MAX_WIDTH = BOARD_WIDTH - RECENT_RECORD_CAPSULE_X * 2;
 const ALBUM_SITE_CAPSULE = {
   x: (BOARD_WIDTH - 320) / 2,
   y: 70,
@@ -660,6 +685,35 @@ function getDocumentTextLabel(text: string, screenTitle: string) {
   return text === '콘크리트 품질시험' ? screenTitle : text;
 }
 
+function pad2(value: number) {
+  return String(value).padStart(2, '0');
+}
+
+function getBoardDateLabel(date: Date) {
+  return `${pad2(date.getFullYear() % 100)}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())} ${KOREAN_WEEKDAYS[date.getDay()]}`;
+}
+
+function getTodayBoardDateLabel() {
+  return getBoardDateLabel(new Date());
+}
+
+function getMonthDays(monthDate: Date) {
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  return {
+    firstWeekday: firstDay.getDay(),
+    days: Array.from({ length: daysInMonth }, (_, index) => new Date(year, month, index + 1)),
+  };
+}
+
+function getDateTarget(screenKey: DocumentScreenKey) {
+  return screenKey === 'wallRebar' || screenKey === 'columnRebar' || screenKey === 'beamRebar'
+    ? { left: 235, top: 169.571, right: 345, bottom: 194.571 }
+    : { left: 235, top: 169.571, right: 345, bottom: 199.571 };
+}
+
 function isInputText(label: string | string[]) {
   return label === '\uC785\uB825';
 }
@@ -743,9 +797,78 @@ function getDisplayTableLabel(
   screenKey: DocumentScreenKey,
   values: BoardDraftValues | undefined,
 ) {
+  if (text.key === 'date') {
+    return values?.date?.trim() || getTodayBoardDateLabel();
+  }
+
   const fieldKey = getTableTextFieldKey(screenKey, text.key);
   const value = fieldKey ? values?.[fieldKey]?.trim() : undefined;
   return value || text.label;
+}
+
+function isNumericInputField(fieldKey: BoardFieldKey) {
+  return [
+    'spec',
+    'count',
+    'concreteTemperature',
+    'airTemperature',
+    'slump',
+    'airContent',
+    'chloride',
+    'unitWater',
+  ].includes(fieldKey);
+}
+
+function sanitizeSignedDecimalInput(value: string, decimalPlaces?: number) {
+  const hasLeadingMinus = value.trimStart().startsWith('-');
+  const unsigned = value.replace(/-/g, '').replace(/[^0-9.]/g, '');
+  const [integerPart, ...decimalParts] = unsigned.split('.');
+  const decimalPart = decimalParts.join('');
+  const nextDecimalPart = decimalPlaces === undefined ? decimalPart : decimalPart.slice(0, decimalPlaces);
+  const decimalText = value.includes('.') && decimalPlaces !== 0 ? `.${nextDecimalPart}` : '';
+  return `${hasLeadingMinus ? '-' : ''}${integerPart}${decimalText}`;
+}
+
+function sanitizeUnsignedDecimalInput(value: string, decimalPlaces?: number) {
+  return sanitizeSignedDecimalInput(value.replace(/-/g, ''), decimalPlaces).replace(/-/g, '');
+}
+
+function sanitizeDocumentInputValue(fieldKey: BoardFieldKey, value: string) {
+  if (fieldKey === 'count' || fieldKey === 'slump') {
+    return value.replace(/\D/g, '').slice(0, 3);
+  }
+
+  if (fieldKey === 'concreteTemperature' || fieldKey === 'unitWater') {
+    return sanitizeUnsignedDecimalInput(value, 1);
+  }
+
+  if (fieldKey === 'airTemperature') {
+    return sanitizeSignedDecimalInput(value, 1);
+  }
+
+  if (fieldKey === 'airContent') {
+    const sanitized = sanitizeUnsignedDecimalInput(value, 1);
+    const [integerPart, decimalPart] = sanitized.split('.');
+    return `${integerPart.slice(0, 1)}${sanitized.includes('.') ? `.${decimalPart ?? ''}` : ''}`;
+  }
+
+  if (fieldKey === 'chloride') {
+    return sanitizeUnsignedDecimalInput(value, 3);
+  }
+
+  if (fieldKey === 'spec') {
+    return value.replace(/[^0-9.-]/g, '');
+  }
+
+  return value;
+}
+
+function getDocumentInputKeyboardType(fieldKey: BoardFieldKey) {
+  return isNumericInputField(fieldKey) ? 'numeric' : 'default';
+}
+
+function allowsMinusInput(fieldKey: BoardFieldKey) {
+  return fieldKey === 'spec' || fieldKey === 'airTemperature';
 }
 
 const FIELD_LABELS: Record<BoardFieldKey, string> = {
@@ -776,6 +899,144 @@ const FIELD_LABELS: Record<BoardFieldKey, string> = {
   unitWater: '단위수량',
 };
 
+
+const ASCENDING_RECENT_RECORD_FIELDS: Partial<Record<DocumentScreenKey, BoardFieldKey[]>> = {
+  quality: [
+    'spec',
+    'count',
+    'concreteTemperature',
+    'airTemperature',
+    'slump',
+    'airContent',
+    'chloride',
+    'unitWater',
+  ],
+  columnRebar: ['spec'],
+  beamRebar: ['spec'],
+};
+
+function compareRecentRecordValues(left: string, right: string) {
+  return left.localeCompare(right, 'ko-KR', {
+    numeric: true,
+    sensitivity: 'base',
+  });
+}
+
+function shouldSortRecentRecordsByValue(boardKey: DocumentScreenKey, fieldKey: BoardFieldKey | null) {
+  if (!fieldKey) {
+    return false;
+  }
+
+  return ASCENDING_RECENT_RECORD_FIELDS[boardKey]?.includes(fieldKey) ?? false;
+}
+
+function sortRecentRecordsForDisplay(
+  records: RecentRecord[],
+  boardKey: DocumentScreenKey,
+  fieldKey: BoardFieldKey | null,
+) {
+  if (!shouldSortRecentRecordsByValue(boardKey, fieldKey)) {
+    return records;
+  }
+
+  return [...records].sort((left, right) => {
+    const valueComparison = compareRecentRecordValues(left.value, right.value);
+
+    if (valueComparison !== 0) {
+      return valueComparison;
+    }
+
+    return right.id - left.id;
+  });
+}
+
+function getRecentRecordDisplayLabel(record: RecentRecord, fieldKey: BoardFieldKey | null) {
+  return fieldKey ? record.value : `${FIELD_LABELS[record.fieldKey]}: ${record.value}`;
+}
+
+function estimateRecentRecordCapsuleWidth(label: string) {
+  const estimatedTextWidth = label.length * 9;
+
+  return Math.min(
+    RECENT_RECORD_CAPSULE_MAX_WIDTH,
+    Math.max(
+      RECENT_RECORD_CAPSULE_MIN_WIDTH,
+      estimatedTextWidth + RECENT_RECORD_CAPSULE_PADDING_X * 2,
+    ),
+  );
+}
+
+function layoutRecentRecordCapsules(records: RecentRecord[], fieldKey: BoardFieldKey | null) {
+  let x = RECENT_RECORD_CAPSULE_X;
+  let y = RECENT_RECORD_CAPSULE_TOP;
+
+  return records.reduce<Array<{
+    record: RecentRecord;
+    label: string;
+    x: number;
+    y: number;
+    width: number;
+  }>>((items, record) => {
+    const label = getRecentRecordDisplayLabel(record, fieldKey);
+    const width = estimateRecentRecordCapsuleWidth(label);
+
+    if (x + width > BOARD_WIDTH - RECENT_RECORD_CAPSULE_X) {
+      x = RECENT_RECORD_CAPSULE_X;
+      y += RECENT_RECORD_CAPSULE_HEIGHT + RECENT_RECORD_CAPSULE_ROW_GAP;
+    }
+
+    if (y + RECENT_RECORD_CAPSULE_HEIGHT > BOARD_SELECT_HOME_DIVIDER_Y - RECENT_RECORD_CAPSULE_GAP) {
+      return items;
+    }
+
+    items.push({
+      record,
+      label,
+      x,
+      y,
+      width,
+    });
+    x += width + RECENT_RECORD_CAPSULE_GAP;
+
+    return items;
+  }, []);
+}
+
+function layoutSymbolRecordCapsules(records: SymbolRecord[]) {
+  let x = RECENT_RECORD_CAPSULE_X;
+  let y = RECENT_RECORD_CAPSULE_TOP;
+
+  return records.reduce<Array<{
+    record: SymbolRecord;
+    label: string;
+    x: number;
+    y: number;
+    width: number;
+  }>>((items, record) => {
+    const label = record.symbolName;
+    const width = estimateRecentRecordCapsuleWidth(label);
+
+    if (x + width > BOARD_WIDTH - RECENT_RECORD_CAPSULE_X) {
+      x = RECENT_RECORD_CAPSULE_X;
+      y += RECENT_RECORD_CAPSULE_HEIGHT + RECENT_RECORD_CAPSULE_ROW_GAP;
+    }
+
+    if (y + RECENT_RECORD_CAPSULE_HEIGHT > BOARD_SELECT_HOME_DIVIDER_Y - RECENT_RECORD_CAPSULE_GAP) {
+      return items;
+    }
+
+    items.push({
+      record,
+      label,
+      x,
+      y,
+      width,
+    });
+    x += width + RECENT_RECORD_CAPSULE_GAP;
+
+    return items;
+  }, []);
+}
 
 function tableCellCenter(left: number, top: number, right: number, bottom: number, screenKey: DocumentScreenKey = 'quality') {
   return {
@@ -1038,7 +1299,7 @@ function CapsuleButton({
   onPress?: () => void;
 }) {
   return (
-    <G onPress={onPress}>
+    <G>
       <CapsuleRect x={x} y={y} width={width} height={height} radius={radius} />
       <SvgText
         x={x + width / 2}
@@ -1050,6 +1311,17 @@ function CapsuleButton({
         alignmentBaseline="central">
         {label}
       </SvgText>
+      {onPress ? (
+        <Rect
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          fill="#FFFFFF"
+          opacity={0.01}
+          onPress={onPress}
+        />
+      ) : null}
     </G>
   );
 }
@@ -1653,14 +1925,24 @@ export default function App() {
     screenKey: DocumentScreenKey;
     fieldKey: BoardFieldKey;
   } | null>(null);
+  const [calendarScreen, setCalendarScreen] = useState<DocumentScreenKey | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const [replaceInputOnNextKey, setReplaceInputOnNextKey] = useState(false);
   const [draftValuesByScreen, setDraftValuesByScreen] = useState<Partial<Record<DocumentScreenKey, BoardDraftValues>>>({});
   const [recentRecords, setRecentRecords] = useState<RecentRecord[]>([]);
+  const [recentRecordsFieldKey, setRecentRecordsFieldKey] = useState<BoardFieldKey | null>(null);
   const [recentRecordSelectionMode, setRecentRecordSelectionMode] = useState(false);
   const [selectedRecentRecordIds, setSelectedRecentRecordIds] = useState<number[]>([]);
   const [symbolRecords, setSymbolRecords] = useState<SymbolRecord[]>([]);
   const [symbolRecordSelectionMode, setSymbolRecordSelectionMode] = useState(false);
   const [selectedSymbolRecordIds, setSelectedSymbolRecordIds] = useState<number[]>([]);
+  const [siteNames, setSiteNames] = useState<string[]>([]);
+  const [selectedSiteName, setSelectedSiteName] = useState<string | null>(null);
+  const [albumPhotoRecords, setAlbumPhotoRecords] = useState<PhotoRecord[]>([]);
+  const [selectedPhotoRecord, setSelectedPhotoRecord] = useState<PhotoRecord | null>(null);
+  const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
   const [inputValue, setInputValue] = useState('');
+  const cameraRef = useRef<CameraView>(null);
   const { width, height } = useWindowDimensions();
 
   useEffect(() => {
@@ -1673,7 +1955,10 @@ export default function App() {
       setTimeout(resolve, LOADING_MIN_DURATION_MS);
     });
 
-    Promise.all([minimumLoading, initializeAppDatabase()])
+    const initializeStorage = initializeAppDatabase()
+      .then(() => seedDefaultRecentRecordsIfNeeded());
+
+    Promise.all([minimumLoading, initializeStorage])
       .catch((error: unknown) => {
         console.error('Failed to initialize app database.', error);
       })
@@ -1688,8 +1973,33 @@ export default function App() {
     };
   }, [activeScreen]);
 
+  useEffect(() => {
+    let isMounted = true;
+
+    loadSelectedSiteName()
+      .then((siteName) => {
+        if (isMounted) {
+          setSelectedSiteName(siteName);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to load selected site name.', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const qualityScale = width / BOARD_WIDTH;
   const scale = Math.min(width / BOARD_WIDTH, height / BOARD_HEIGHT);
+  const boardPressableStyle = (x: number, y: number, pressableWidth: number, pressableHeight: number, scaleValue: number) => ({
+    position: 'absolute' as const,
+    left: x * scaleValue,
+    top: y * scaleValue,
+    width: pressableWidth * scaleValue,
+    height: pressableHeight * scaleValue,
+  });
   const activeDocumentScreen = isDocumentScreenKey(activeScreen) ? activeScreen : undefined;
   const documentScreen = activeDocumentScreen ? DOCUMENT_SCREENS[activeDocumentScreen] : undefined;
   const documentLines = activeDocumentScreen && documentScreen
@@ -1708,8 +2018,14 @@ export default function App() {
         if (isMounted) {
           setDraftValuesByScreen((previous) => ({
             ...previous,
-            [activeDocumentScreen]: draft.values,
+            [activeDocumentScreen]: {
+              ...draft.values,
+              ...previous[activeDocumentScreen],
+            },
           }));
+          if (draft.values.siteName) {
+            setSelectedSiteName(draft.values.siteName);
+          }
         }
       })
       .catch((error: unknown) => {
@@ -1730,7 +2046,7 @@ export default function App() {
 
     let isMounted = true;
 
-    loadRecentRecords(lastDocumentScreen)
+    loadRecentRecords(lastDocumentScreen, recentRecordsFieldKey)
       .then((records) => {
         if (isMounted) {
           setRecentRecords(records);
@@ -1744,7 +2060,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [activeScreen, lastDocumentScreen]);
+  }, [activeScreen, lastDocumentScreen, recentRecordsFieldKey]);
 
   useEffect(() => {
     if (activeScreen !== 'symbolList') {
@@ -1771,45 +2087,200 @@ export default function App() {
     };
   }, [activeScreen, lastDocumentScreen]);
 
+  useEffect(() => {
+    if (activeScreen !== 'siteSelect') {
+      return undefined;
+    }
 
-  const goHome = () => setActiveScreen(lastDocumentScreen);
+    let isMounted = true;
+
+    loadSiteNames()
+      .then((names) => {
+        if (isMounted) {
+          setSiteNames(names);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to load site names.', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeScreen]);
+
+  useEffect(() => {
+    if (activeScreen !== 'album') {
+      return undefined;
+    }
+
+    let isMounted = true;
+
+    loadPhotoRecords(lastDocumentScreen, selectedSiteName)
+      .then((records) => {
+        if (isMounted) {
+          setAlbumPhotoRecords(records);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to load photo records.', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeScreen, lastDocumentScreen, selectedSiteName]);
+
+  useEffect(() => {
+    if (!isPhotoScreenKey(activeScreen)) {
+      return;
+    }
+
+    void requestCapturePermissions()
+      .catch((error: unknown) => {
+        console.error('Failed to request capture permissions.', error);
+      });
+  }, [activeScreen]);
+
+
+  const goHome = () => {
+    saveSelectedInputValue(inputValue, false);
+    Keyboard.dismiss();
+    setActiveScreen(lastDocumentScreen);
+  };
   const openScreenFromDocument = (screenKey: ActiveScreenKey) => {
+    saveSelectedInputValue(inputValue, false);
+    Keyboard.dismiss();
     if (activeDocumentScreen) {
       setLastDocumentScreen(activeDocumentScreen);
     }
     setActiveScreen(screenKey);
   };
   const openPhotoScreen = (screenKey: DocumentScreenKey) => {
+    saveSelectedInputValue(inputValue, false);
+    Keyboard.dismiss();
     setLastDocumentScreen(screenKey);
     setActiveScreen(PHOTO_SCREEN_BY_DOCUMENT[screenKey]);
   };
-  const selectDocumentInputField = (screenKey: DocumentScreenKey, fieldKey: BoardFieldKey) => {
-    setSelectedInputField({ screenKey, fieldKey });
-    setInputValue(draftValuesByScreen[screenKey]?.[fieldKey] ?? '');
-    void loadBoardDraft(screenKey)
-      .then((draft) => {
-        setDraftValuesByScreen((previous) => ({
-          ...previous,
-          [screenKey]: draft.values,
-        }));
-        setInputValue(draft.values[fieldKey] ?? '');
-        return saveBoardDraft(screenKey, draft.values, fieldKey);
-      })
-      .catch((error: unknown) => {
-        console.error('Failed to select document input field.', error);
-      });
-  };
-  const closeInputEditor = () => {
-    setSelectedInputField(null);
-    setInputValue('');
-  };
-  const saveSelectedInputValue = () => {
-    if (!selectedInputField) {
+  const openRecentRecordsFromDocument = (screenKey: DocumentScreenKey) => {
+    if (
+      !selectedInputField
+      || selectedInputField.screenKey !== screenKey
+    ) {
       return;
     }
 
-    const { screenKey, fieldKey } = selectedInputField;
-    const nextValue = inputValue.trim();
+    saveSelectedInputValue(inputValue, false);
+    Keyboard.dismiss();
+    setLastDocumentScreen(screenKey);
+    setRecentRecordsFieldKey(selectedInputField.fieldKey);
+    setActiveScreen('recentRecords');
+  };
+  const capturePhoto = async (photoScreenKey: PhotoScreenKey) => {
+    if (isCapturingPhoto || !cameraRef.current) {
+      return;
+    }
+
+    const boardKey = DOCUMENT_SCREEN_BY_PHOTO[photoScreenKey];
+    setIsCapturingPhoto(true);
+
+    try {
+      const capturedPhoto = await cameraRef.current.takePictureAsync({
+        quality: 0.9,
+        exif: false,
+      });
+
+      if (!capturedPhoto?.uri) {
+        return;
+      }
+
+      const fileName = createPhotoFileName(boardKey);
+      const photosDirectory = `${FileSystem.documentDirectory ?? ''}photos/`;
+      const fileUri = `${photosDirectory}${fileName}`;
+
+      await FileSystem.makeDirectoryAsync(photosDirectory, { intermediates: true });
+      await FileSystem.copyAsync({
+        from: capturedPhoto.uri,
+        to: fileUri,
+      });
+
+      await MediaLibrary.saveToLibraryAsync(fileUri);
+      await savePhotoRecord({
+        boardKey,
+        photoScreenKey,
+        siteName: selectedSiteName ?? draftValuesByScreen[boardKey]?.siteName ?? null,
+        fileName,
+        fileUri,
+        width: capturedPhoto.width,
+        height: capturedPhoto.height,
+        metadata: {
+          sourceUri: capturedPhoto.uri,
+        },
+      });
+    } catch (error: unknown) {
+      console.error('Failed to capture photo.', error);
+    } finally {
+      setIsCapturingPhoto(false);
+    }
+  };
+  const deleteSelectedPhoto = () => {
+    if (!selectedPhotoRecord) {
+      return;
+    }
+
+    const photoToDelete = selectedPhotoRecord;
+    setSelectedPhotoRecord(null);
+    setAlbumPhotoRecords((previous) => previous.filter((photo) => photo.id !== photoToDelete.id));
+    setActiveScreen('album');
+
+    void deletePhotoRecords([photoToDelete.id])
+      .then(() => FileSystem.deleteAsync(photoToDelete.fileUri, { idempotent: true }))
+      .catch((error: unknown) => {
+        console.error('Failed to delete selected photo.', error);
+      });
+  };
+  const shareSelectedPhoto = () => {
+    if (!selectedPhotoRecord) {
+      return;
+    }
+
+    void Sharing.isAvailableAsync()
+      .then((isAvailable) => {
+        if (!isAvailable) {
+          return undefined;
+        }
+
+        return Sharing.shareAsync(selectedPhotoRecord.fileUri);
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to share selected photo.', error);
+      });
+  };
+  const shareFirstAlbumPhoto = () => {
+    const [firstPhoto] = albumPhotoRecords;
+
+    if (!firstPhoto) {
+      return;
+    }
+
+    void Sharing.isAvailableAsync()
+      .then((isAvailable) => {
+        if (!isAvailable) {
+          return undefined;
+        }
+
+        return Sharing.shareAsync(firstPhoto.fileUri);
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to share album photo.', error);
+      });
+  };
+  const saveDocumentInputValue = (
+    screenKey: DocumentScreenKey,
+    fieldKey: BoardFieldKey,
+    value: string,
+  ) => {
+    const nextValue = sanitizeDocumentInputValue(fieldKey, value).trim();
 
     setDraftValuesByScreen((previous) => ({
       ...previous,
@@ -1821,11 +2292,154 @@ export default function App() {
 
     void updateBoardDraftValue(screenKey, fieldKey, nextValue)
       .then(() => saveRecentRecord(screenKey, fieldKey, nextValue))
+      .then(() => {
+        if (fieldKey === 'siteName' && nextValue) {
+          setSelectedSiteName(nextValue);
+          return saveSelectedSiteName(nextValue);
+        }
+        return undefined;
+      })
       .catch((error: unknown) => {
         console.error('Failed to save document input value.', error);
       });
+  };
+  const selectDocumentInputField = (screenKey: DocumentScreenKey, fieldKey: BoardFieldKey) => {
+    setCalendarScreen(null);
+    if (selectedInputField && (
+      selectedInputField.screenKey !== screenKey
+      || selectedInputField.fieldKey !== fieldKey
+    )) {
+      saveDocumentInputValue(selectedInputField.screenKey, selectedInputField.fieldKey, inputValue);
+    }
 
+    setSelectedInputField({ screenKey, fieldKey });
+    setInputValue(draftValuesByScreen[screenKey]?.[fieldKey] ?? '');
+    setReplaceInputOnNextKey(isNumericInputField(fieldKey));
+    void loadBoardDraft(screenKey)
+      .then((draft) => {
+        setDraftValuesByScreen((previous) => ({
+          ...previous,
+          [screenKey]: {
+            ...draft.values,
+            ...previous[screenKey],
+          },
+        }));
+        setInputValue((currentValue) => currentValue || draft.values[fieldKey] || '');
+        setReplaceInputOnNextKey(isNumericInputField(fieldKey));
+        return saveBoardDraft(screenKey, {
+          ...draft.values,
+          ...draftValuesByScreen[screenKey],
+        }, fieldKey);
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to select document input field.', error);
+      });
+  };
+  const openCalendarOverlay = (screenKey: DocumentScreenKey) => {
+    saveSelectedInputValue(inputValue, false);
     closeInputEditor();
+    Keyboard.dismiss();
+    setCalendarScreen(screenKey);
+    setCalendarMonth(new Date());
+  };
+  const selectCalendarDate = (screenKey: DocumentScreenKey, date: Date) => {
+    const dateLabel = getBoardDateLabel(date);
+
+    setDraftValuesByScreen((previous) => ({
+      ...previous,
+      [screenKey]: {
+        ...previous[screenKey],
+        date: dateLabel,
+      },
+    }));
+
+    void updateBoardDraftValue(screenKey, 'date', dateLabel)
+      .then(() => saveRecentRecord(screenKey, 'date', dateLabel))
+      .catch((error: unknown) => {
+        console.error('Failed to save calendar date.', error);
+      });
+
+    setCalendarScreen(null);
+  };
+  const closeInputEditor = () => {
+    setSelectedInputField(null);
+    setInputValue('');
+  };
+  const saveSelectedInputValue = (value = inputValue, closeAfterSave = true) => {
+    if (!selectedInputField) {
+      return;
+    }
+
+    const { screenKey, fieldKey } = selectedInputField;
+    saveDocumentInputValue(screenKey, fieldKey, value);
+
+    if (closeAfterSave) {
+      closeInputEditor();
+    }
+  };
+  const changeSelectedInputValue = (value: string) => {
+    if (!selectedInputField) {
+      return;
+    }
+
+    const { screenKey, fieldKey } = selectedInputField;
+    const nextValue = sanitizeDocumentInputValue(fieldKey, value);
+    setReplaceInputOnNextKey(false);
+    setInputValue(nextValue);
+    setDraftValuesByScreen((previous) => ({
+      ...previous,
+      [screenKey]: {
+        ...previous[screenKey],
+        [fieldKey]: nextValue,
+      },
+    }));
+  };
+  const moveToNextDocumentInputField = () => {
+    if (!selectedInputField) {
+      return;
+    }
+
+    const { screenKey, fieldKey } = selectedInputField;
+    const inputTargets = DOCUMENT_INPUT_FIELD_TARGETS[screenKey];
+    const currentIndex = inputTargets.findIndex((target) => target.fieldKey === fieldKey);
+    const nextTarget = inputTargets[currentIndex + 1];
+
+    saveDocumentInputValue(screenKey, fieldKey, inputValue);
+
+    if (!nextTarget) {
+      closeInputEditor();
+      return;
+    }
+
+    setSelectedInputField({ screenKey, fieldKey: nextTarget.fieldKey });
+    setInputValue(draftValuesByScreen[screenKey]?.[nextTarget.fieldKey] ?? '');
+    setReplaceInputOnNextKey(isNumericInputField(nextTarget.fieldKey));
+  };
+  const pressNumericKey = (key: string) => {
+    if (!selectedInputField || !isNumericInputField(selectedInputField.fieldKey)) {
+      return;
+    }
+
+    const { fieldKey } = selectedInputField;
+    let nextValue = replaceInputOnNextKey ? '' : inputValue;
+
+    if (key === 'backspace') {
+      nextValue = replaceInputOnNextKey ? '' : nextValue.slice(0, -1);
+    } else if (key === 'minus') {
+      if (!allowsMinusInput(fieldKey)) {
+        return;
+      }
+      nextValue = fieldKey === 'spec'
+        ? `${nextValue}-`
+        : nextValue.startsWith('-') ? nextValue.slice(1) : `-${nextValue}`;
+    } else if (key === 'dot') {
+      nextValue = nextValue.includes('.') ? nextValue : `${nextValue || '0'}.`;
+    } else {
+      nextValue = `${nextValue}${key}`;
+    }
+
+    setReplaceInputOnNextKey(false);
+    changeSelectedInputValue(nextValue);
   };
   const toggleRecentRecordSelectionMode = () => {
     setRecentRecordSelectionMode((previous) => {
@@ -1846,12 +2460,19 @@ export default function App() {
         : [...previous, recordId]
     ));
   };
+  const enterRecentRecordSelectionMode = (recordId: number) => {
+    setRecentRecordSelectionMode(true);
+    setSelectedRecentRecordIds((previous) => (
+      previous.includes(recordId) ? previous : [...previous, recordId]
+    ));
+  };
   const applyRecentRecord = (record: RecentRecord) => {
     if (recentRecordSelectionMode) {
       toggleRecentRecordSelection(record.id);
       return;
     }
 
+    closeInputEditor();
     setDraftValuesByScreen((previous) => ({
       ...previous,
       [record.boardKey]: {
@@ -1860,12 +2481,15 @@ export default function App() {
       },
     }));
     setLastDocumentScreen(record.boardKey);
-    setActiveScreen(record.boardKey);
 
     void updateBoardDraftValue(record.boardKey, record.fieldKey, record.value)
       .then(() => saveRecentRecord(record.boardKey, record.fieldKey, record.value))
+      .then(() => {
+        setActiveScreen(record.boardKey);
+      })
       .catch((error: unknown) => {
         console.error('Failed to apply recent record.', error);
+        setActiveScreen(record.boardKey);
       });
   };
   const deleteSelectedRecentRecords = () => {
@@ -1873,15 +2497,28 @@ export default function App() {
       return;
     }
 
-    const idsToDelete = [...selectedRecentRecordIds];
+    Alert.alert(
+      '최근기록 삭제',
+      '선택한 최근기록을 삭제할까요?',
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: () => {
+            const idsToDelete = [...selectedRecentRecordIds];
 
-    setRecentRecords((previous) => previous.filter((record) => !idsToDelete.includes(record.id)));
-    setSelectedRecentRecordIds([]);
+            setRecentRecords((previous) => previous.filter((record) => !idsToDelete.includes(record.id)));
+            setSelectedRecentRecordIds([]);
 
-    void deleteRecentRecords(idsToDelete)
-      .catch((error: unknown) => {
-        console.error('Failed to delete recent records.', error);
-      });
+            void deleteRecentRecords(idsToDelete)
+              .catch((error: unknown) => {
+                console.error('Failed to delete recent records.', error);
+              });
+          },
+        },
+      ],
+    );
   };
   const saveCurrentSymbol = (screenKey: DocumentScreenKey) => {
     const values = draftValuesByScreen[screenKey] ?? {};
@@ -1891,7 +2528,27 @@ export default function App() {
       return;
     }
 
-    void saveSymbolRecord(screenKey, symbolName, values)
+    const saveSymbol = () => saveSymbolRecord(screenKey, symbolName, values)
+      .then(() => {
+        Alert.alert('부호저장', '저장되었습니다.', [{ text: '확인' }]);
+      });
+
+    void hasSymbolRecord(screenKey, symbolName)
+      .then((exists) => {
+        if (!exists) {
+          return saveSymbol();
+        }
+
+        Alert.alert(
+          '부호저장',
+          '동일한 부호명이 있습니다. 변경하시겠습니까?',
+          [
+            { text: '취소', style: 'cancel' },
+            { text: '확인', onPress: () => { void saveSymbol(); } },
+          ],
+        );
+        return undefined;
+      })
       .catch((error: unknown) => {
         console.error('Failed to save symbol record.', error);
       });
@@ -1948,6 +2605,23 @@ export default function App() {
         console.error('Failed to delete symbol records.', error);
       });
   };
+  const applySiteName = (siteName: string) => {
+    setSelectedSiteName(siteName);
+    setDraftValuesByScreen((previous) => ({
+      ...previous,
+      [lastDocumentScreen]: {
+        ...previous[lastDocumentScreen],
+        siteName,
+      },
+    }));
+    setActiveScreen('album');
+
+    void updateBoardDraftValue(lastDocumentScreen, 'siteName', siteName)
+      .then(() => saveSelectedSiteName(siteName))
+      .catch((error: unknown) => {
+        console.error('Failed to apply site name.', error);
+      });
+  };
 
   if (activeScreen === 'boardSelect') {
     const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
@@ -1998,6 +2672,13 @@ export default function App() {
               alignmentBaseline="central">
               보드판 선택
             </SvgText>
+            <Rect
+              x={200}
+              y={BOARD_SELECT_TITLE_AREA_TOP}
+              width={BOARD_WIDTH - 200}
+              height={BOARD_SELECT_TITLE_AREA_HEIGHT}
+              fill="#ffffff"
+            />
             <SvgText
               x={18.306}
               y={documentY(66.305)}
@@ -2068,35 +2749,32 @@ export default function App() {
               </G>
             ) : null}
           </Svg>
+          {BOARD_SELECT_BUTTONS.map((_, index) => {
+            const y = BOARD_SELECT_BUTTON_TOP + index * (BOARD_SELECT_BUTTON_HEIGHT + BOARD_SELECT_BUTTON_GAP);
+            const targetScreen = BOARD_SELECT_SCREEN_KEYS[index];
+
+            return (
+              <Pressable
+                key={`board-select-pressable-${targetScreen}`}
+                style={boardPressableStyle(BOARD_SELECT_BUTTON_X, y, BOARD_SELECT_BUTTON_WIDTH, BOARD_SELECT_BUTTON_HEIGHT, qualityScale)}
+                onPress={() => {
+                  setLastDocumentScreen(targetScreen);
+                  setActiveScreen(targetScreen);
+                }}
+              >
+                <View style={styles.touchTarget} />
+              </Pressable>
+            );
+          })}
+          {appShareButton ? (
+            <Pressable
+              style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={goHome}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ) : null}
         </View>
-        <Modal
-          transparent
-          visible={selectedInputField?.screenKey === activeDocumentScreen}
-          animationType="fade"
-          onRequestClose={closeInputEditor}>
-          <View style={styles.inputModalBackdrop}>
-            <View style={styles.inputModalCard}>
-              <Text style={styles.inputModalTitle}>입력</Text>
-              <TextInput
-                value={inputValue}
-                onChangeText={setInputValue}
-                autoFocus
-                selectTextOnFocus
-                style={styles.inputModalTextInput}
-                placeholder="내용을 입력하세요"
-                placeholderTextColor="#888888"
-              />
-              <View style={styles.inputModalActions}>
-                <Pressable style={styles.inputModalButton} onPress={closeInputEditor}>
-                  <Text style={styles.inputModalButtonText}>취소</Text>
-                </Pressable>
-                <Pressable style={styles.inputModalButton} onPress={saveSelectedInputValue}>
-                  <Text style={styles.inputModalButtonText}>저장</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        </Modal>
       </View>
     );
   }
@@ -2190,6 +2868,33 @@ export default function App() {
               strokeWidth={1}
             />
 
+            {siteNames.slice(0, 14).map((siteName, index) => {
+              const rowY = BOARD_SELECT_TITLE_AREA_BOTTOM + 58 + index * 28;
+
+              return (
+                <G key={`site-name-row-${siteName}`} onPress={() => applySiteName(siteName)}>
+                  <Rect
+                    x={20}
+                    y={rowY - 13}
+                    width={BOARD_WIDTH - 40}
+                    height={26}
+                    fill="#FFFFFF"
+                    opacity={0.01}
+                  />
+                  <SvgText
+                    x={20}
+                    y={rowY}
+                    fill="#000000"
+                    fontSize={16}
+                    fontWeight="700"
+                    textAnchor="start"
+                    alignmentBaseline="central">
+                    {siteName}
+                  </SvgText>
+                </G>
+              );
+            })}
+
             {appShareButton ? (
               <G onPress={() => setActiveScreen('album')}>
                 <CapsuleRect x={appShareButton.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
@@ -2206,6 +2911,32 @@ export default function App() {
               </G>
             ) : null}
           </Svg>
+          <Pressable
+            style={boardPressableStyle(SITE_SELECT_FILTER_BUTTON.x, SITE_SELECT_FILTER_BUTTON.y, SITE_SELECT_FILTER_BUTTON.width, SITE_SELECT_FILTER_BUTTON.height, qualityScale)}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
+          {siteNames.slice(0, 14).map((siteName, index) => {
+            const rowY = BOARD_SELECT_TITLE_AREA_BOTTOM + 58 + index * 28;
+
+            return (
+              <Pressable
+                key={`site-name-pressable-${siteName}`}
+                style={boardPressableStyle(20, rowY - 13, BOARD_WIDTH - 40, 26, qualityScale)}
+                onPress={() => applySiteName(siteName)}
+              >
+                <View style={styles.touchTarget} />
+              </Pressable>
+            );
+          })}
+          {appShareButton ? (
+            <Pressable
+              style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={() => setActiveScreen('album')}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
     );
@@ -2213,6 +2944,17 @@ export default function App() {
 
   if (activeScreen === 'recentRecords') {
     const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
+    const filteredRecentRecords = recentRecordsFieldKey
+      ? recentRecords.filter((record) => record.fieldKey === recentRecordsFieldKey)
+      : recentRecords;
+    const displayedRecentRecords = sortRecentRecordsForDisplay(
+      filteredRecentRecords,
+      lastDocumentScreen,
+      recentRecordsFieldKey,
+    );
+    const visibleRecentRecordItems = layoutRecentRecordCapsules(displayedRecentRecords, recentRecordsFieldKey);
+    const recentTitleFieldName = recentRecordsFieldKey ? FIELD_LABELS[recentRecordsFieldKey] : '';
+    const recentTitleBoardName = DOCUMENT_SCREENS[lastDocumentScreen].title;
 
     return (
       <View style={styles.qualityScreen}>
@@ -2268,17 +3010,7 @@ export default function App() {
               fontWeight="700"
               textAnchor="start"
               alignmentBaseline="central">
-              품목명
-            </SvgText>
-            <SvgText
-              x={BOARD_WIDTH - 20}
-              y={BOARD_SELECT_TITLE_CENTER_Y}
-              fill="#000000"
-              fontSize={18}
-              fontWeight="700"
-              textAnchor="end"
-              alignmentBaseline="central">
-              보드판명
+              {recentTitleFieldName}
             </SvgText>
             <SvgText
               x={18.306}
@@ -2307,51 +3039,52 @@ export default function App() {
               strokeWidth={1}
             />
 
-            {recentRecords.slice(0, 12).map((record, index) => {
-              const rowY = BOARD_SELECT_TITLE_AREA_BOTTOM + 24 + index * 28;
-              const isSelected = selectedRecentRecordIds.includes(record.id);
+            {visibleRecentRecordItems.map((item) => {
+              const isSelected = selectedRecentRecordIds.includes(item.record.id);
 
               return (
                 <G
-                  key={`recent-record-row-${record.id}`}
-                  onPress={() => applyRecentRecord(record)}>
-                  <Rect
-                    x={12}
-                    y={rowY - 13}
-                    width={BOARD_WIDTH - 24}
-                    height={26}
-                    fill={isSelected ? '#E9E9E9' : '#FFFFFF'}
-                    opacity={recentRecordSelectionMode ? 1 : 0.01}
+                  key={`recent-record-row-${item.record.id}`}
+                  onPress={() => applyRecentRecord(item.record)}>
+                  <CapsuleRect
+                    x={item.x}
+                    y={item.y}
+                    width={item.width}
+                    height={RECENT_RECORD_CAPSULE_HEIGHT}
+                    radius={RECENT_RECORD_CAPSULE_HEIGHT / 2}
                   />
-                  {recentRecordSelectionMode ? (
-                    <SvgText
-                      x={20}
-                      y={rowY}
-                      fill="#000000"
-                      fontSize={14}
-                      fontWeight="700"
-                      textAnchor="start"
-                      alignmentBaseline="central">
-                      {isSelected ? '✓' : '□'}
-                    </SvgText>
+                  {isSelected ? (
+                    <Rect
+                      x={item.x}
+                      y={item.y}
+                      width={item.width}
+                      height={RECENT_RECORD_CAPSULE_HEIGHT}
+                      rx={RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                      ry={RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                      fill="#C6F35E"
+                      opacity={0.45}
+                    />
+                  ) : null}
+                  {isSelected ? (
+                    <Rect
+                      x={item.x}
+                      y={item.y}
+                      width={item.width}
+                      height={RECENT_RECORD_CAPSULE_HEIGHT}
+                      rx={RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                      ry={RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                      fill="#C6F35E"
+                      opacity={0.35}
+                    />
                   ) : null}
                   <SvgText
-                    x={recentRecordSelectionMode ? 42 : 20}
-                    y={rowY}
+                    x={item.x + item.width / 2}
+                    y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
                     fill="#000000"
                     fontSize={14}
-                    textAnchor="start"
+                    textAnchor="middle"
                     alignmentBaseline="central">
-                    {`${FIELD_LABELS[record.fieldKey]}: ${record.value}`}
-                  </SvgText>
-                  <SvgText
-                    x={BOARD_WIDTH - 20}
-                    y={rowY}
-                    fill="#000000"
-                    fontSize={14}
-                    textAnchor="end"
-                    alignmentBaseline="central">
-                    {DOCUMENT_SCREENS[record.boardKey].title}
+                    {item.label}
                   </SvgText>
                 </G>
               );
@@ -2372,6 +3105,18 @@ export default function App() {
                       : deleteSelectedRecentRecords
                 }>
                 <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                {button.key === 'select-mode' && recentRecordSelectionMode ? (
+                  <Rect
+                    x={button.x}
+                    y={FOOTER_ACTION_BUTTON_TOP}
+                    width={PRIMARY_ACTION_BUTTON_WIDTH}
+                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                    rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                    ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                    fill="#C6F35E"
+                    opacity={0.45}
+                  />
+                ) : null}
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -2385,6 +3130,31 @@ export default function App() {
               </G>
             ))}
           </Svg>
+          {visibleRecentRecordItems.map((item) => {
+            return (
+              <Pressable
+                key={`recent-record-pressable-${item.record.id}`}
+                style={boardPressableStyle(item.x, item.y, item.width, RECENT_RECORD_CAPSULE_HEIGHT, qualityScale)}
+                onPress={() => applyRecentRecord(item.record)}
+                onLongPress={() => enterRecentRecordSelectionMode(item.record.id)}
+              >
+                <View style={styles.touchTarget} />
+              </Pressable>
+            );
+          })}
+          {[
+            { key: 'select-mode', x: 20, onPress: toggleRecentRecordSelectionMode },
+            { key: 'home', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2, onPress: goHome },
+            { key: 'delete-selected', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH, onPress: deleteSelectedRecentRecords },
+          ].map((button) => (
+            <Pressable
+              key={`recent-record-action-pressable-${button.key}`}
+              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={button.onPress}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ))}
         </View>
       </View>
     );
@@ -2392,6 +3162,7 @@ export default function App() {
 
   if (activeScreen === 'symbolList') {
     const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
+    const visibleSymbolRecordItems = layoutSymbolRecordCapsules(symbolRecords);
 
     return (
       <View style={styles.qualityScreen}>
@@ -2440,16 +3211,6 @@ export default function App() {
               부호목록
             </SvgText>
             <SvgText
-              x={BOARD_WIDTH - 20}
-              y={BOARD_SELECT_TITLE_CENTER_Y}
-              fill="#000000"
-              fontSize={18}
-              fontWeight="700"
-              textAnchor="end"
-              alignmentBaseline="central">
-              보드판명
-            </SvgText>
-            <SvgText
               x={18.306}
               y={documentY(66.305)}
               fill="#000000"
@@ -2476,51 +3237,40 @@ export default function App() {
               strokeWidth={1}
             />
 
-            {symbolRecords.slice(0, 12).map((record, index) => {
-              const rowY = BOARD_SELECT_TITLE_AREA_BOTTOM + 24 + index * 28;
-              const isSelected = selectedSymbolRecordIds.includes(record.id);
+            {visibleSymbolRecordItems.map((item) => {
+              const isSelected = selectedSymbolRecordIds.includes(item.record.id);
 
               return (
                 <G
-                  key={`symbol-record-row-${record.id}`}
-                  onPress={() => applySymbolRecord(record)}>
-                  <Rect
-                    x={12}
-                    y={rowY - 13}
-                    width={BOARD_WIDTH - 24}
-                    height={26}
-                    fill={isSelected ? '#E9E9E9' : '#FFFFFF'}
-                    opacity={symbolRecordSelectionMode ? 1 : 0.01}
+                  key={`symbol-record-row-${item.record.id}`}
+                  onPress={() => applySymbolRecord(item.record)}>
+                  <CapsuleRect
+                    x={item.x}
+                    y={item.y}
+                    width={item.width}
+                    height={RECENT_RECORD_CAPSULE_HEIGHT}
+                    radius={RECENT_RECORD_CAPSULE_HEIGHT / 2}
                   />
-                  {symbolRecordSelectionMode ? (
-                    <SvgText
-                      x={20}
-                      y={rowY}
-                      fill="#000000"
-                      fontSize={14}
-                      fontWeight="700"
-                      textAnchor="start"
-                      alignmentBaseline="central">
-                      {isSelected ? '✓' : '□'}
-                    </SvgText>
+                  {isSelected ? (
+                    <Rect
+                      x={item.x}
+                      y={item.y}
+                      width={item.width}
+                      height={RECENT_RECORD_CAPSULE_HEIGHT}
+                      rx={RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                      ry={RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                      fill="#C6F35E"
+                      opacity={0.45}
+                    />
                   ) : null}
                   <SvgText
-                    x={symbolRecordSelectionMode ? 42 : 20}
-                    y={rowY}
+                    x={item.x + item.width / 2}
+                    y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
                     fill="#000000"
                     fontSize={14}
-                    textAnchor="start"
+                    textAnchor="middle"
                     alignmentBaseline="central">
-                    {record.symbolName}
-                  </SvgText>
-                  <SvgText
-                    x={BOARD_WIDTH - 20}
-                    y={rowY}
-                    fill="#000000"
-                    fontSize={14}
-                    textAnchor="end"
-                    alignmentBaseline="central">
-                    {DOCUMENT_SCREENS[record.boardKey].title}
+                    {item.label}
                   </SvgText>
                 </G>
               );
@@ -2541,6 +3291,18 @@ export default function App() {
                       : deleteSelectedSymbolRecords
                 }>
                 <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                {button.key === 'select-mode' && symbolRecordSelectionMode ? (
+                  <Rect
+                    x={button.x}
+                    y={FOOTER_ACTION_BUTTON_TOP}
+                    width={PRIMARY_ACTION_BUTTON_WIDTH}
+                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                    rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                    ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                    fill="#C6F35E"
+                    opacity={0.45}
+                  />
+                ) : null}
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -2554,6 +3316,30 @@ export default function App() {
               </G>
             ))}
           </Svg>
+          {visibleSymbolRecordItems.map((item) => {
+            return (
+              <Pressable
+                key={`symbol-record-pressable-${item.record.id}`}
+                style={boardPressableStyle(item.x, item.y, item.width, RECENT_RECORD_CAPSULE_HEIGHT, qualityScale)}
+                onPress={() => applySymbolRecord(item.record)}
+              >
+                <View style={styles.touchTarget} />
+              </Pressable>
+            );
+          })}
+          {[
+            { key: 'select-mode', x: 20, onPress: toggleSymbolRecordSelectionMode },
+            { key: 'home', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2, onPress: goHome },
+            { key: 'delete-selected', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH, onPress: deleteSelectedSymbolRecords },
+          ].map((button) => (
+            <Pressable
+              key={`symbol-list-action-pressable-${button.key}`}
+              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={button.onPress}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ))}
         </View>
       </View>
     );
@@ -2653,6 +3439,14 @@ export default function App() {
               </G>
             ))}
           </Svg>
+          {appShareButton ? (
+            <Pressable
+              style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={goHome}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
     );
@@ -2689,7 +3483,7 @@ export default function App() {
                 fontWeight="700"
                 textAnchor="start"
                 alignmentBaseline="central">
-                현장명
+                {selectedSiteName || '현장명'}
               </SvgText>
               <G onPress={() => setActiveScreen('siteSelect')}>
                 <CapsuleRect x={ALBUM_SITE_SELECT_CAPSULE.x} y={ALBUM_SITE_SELECT_CAPSULE.y} width={ALBUM_SITE_SELECT_CAPSULE.width} height={ALBUM_SITE_SELECT_CAPSULE.height} radius={ALBUM_SITE_SELECT_CAPSULE.height / 2} />
@@ -2705,6 +3499,54 @@ export default function App() {
                 현장선택
               </SvgText>
             </G>
+
+            {albumPhotoRecords.slice(0, 12).map((photo, index) => {
+              const rowY = ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height + 28 + index * 28;
+
+              return (
+                <G
+                  key={`album-photo-row-${photo.id}`}
+                  onPress={() => {
+                    setSelectedPhotoRecord(photo);
+                    setActiveScreen('detailView');
+                  }}>
+                  <Rect
+                    x={20}
+                    y={rowY - 13}
+                    width={BOARD_WIDTH - 40}
+                    height={26}
+                    fill="#FFFFFF"
+                    opacity={0.01}
+                  />
+                  <SvgImage
+                    x={20}
+                    y={rowY - 10}
+                    width={20}
+                    height={20}
+                    href={{ uri: photo.fileUri }}
+                    preserveAspectRatio="xMidYMid slice"
+                  />
+                  <SvgText
+                    x={46}
+                    y={rowY}
+                    fill="#000000"
+                    fontSize={14}
+                    textAnchor="start"
+                    alignmentBaseline="central">
+                    {photo.siteName || selectedSiteName || '현장명'}
+                  </SvgText>
+                  <SvgText
+                    x={BOARD_WIDTH - 20}
+                    y={rowY}
+                    fill="#000000"
+                    fontSize={14}
+                    textAnchor="end"
+                    alignmentBaseline="central">
+                    {photo.fileName}
+                  </SvgText>
+                </G>
+              );
+            })}
 
             <G>
               <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
@@ -2739,11 +3581,58 @@ export default function App() {
                   fontWeight="700"
                   textAnchor="middle"
                   alignmentBaseline="central">
-                  {button.key === 'app-share' ? '홈' : button.label}
+                  {button.key === 'notice'
+                    ? '선택모드'
+                    : button.key === 'remove-ad'
+                      ? '선택삭제'
+                      : '홈'}
                 </SvgText>
               </G>
             ))}
           </Svg>
+          <Pressable
+            style={boardPressableStyle(SHARE_BUTTON_X, SHARE_BUTTON_Y, SHARE_BUTTON_WIDTH, SHARE_BUTTON_HEIGHT, qualityScale)}
+            onPress={shareFirstAlbumPhoto}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
+          <Pressable
+            style={boardPressableStyle(ALBUM_SITE_SELECT_CAPSULE.x, ALBUM_SITE_SELECT_CAPSULE.y, ALBUM_SITE_SELECT_CAPSULE.width, ALBUM_SITE_SELECT_CAPSULE.height, qualityScale)}
+            onPress={() => setActiveScreen('siteSelect')}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
+          {albumPhotoRecords.slice(0, 12).map((photo, index) => {
+            const rowY = ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height + 28 + index * 28;
+
+            return (
+              <Pressable
+                key={`album-photo-pressable-${photo.id}`}
+                style={boardPressableStyle(20, rowY - 13, BOARD_WIDTH - 40, 26, qualityScale)}
+                onPress={() => {
+                  setSelectedPhotoRecord(photo);
+                  setActiveScreen('detailView');
+                }}
+              >
+                <View style={styles.touchTarget} />
+              </Pressable>
+            );
+          })}
+          {FOOTER_ACTION_BUTTONS.map((button) => (
+            <Pressable
+              key={`album-footer-action-pressable-${button.key}`}
+              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={
+                button.key === 'notice'
+                  ? () => setActiveScreen('notice')
+                  : button.key === 'app-share'
+                    ? goHome
+                    : undefined
+              }
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ))}
         </View>
       </View>
     );
@@ -2754,12 +3643,27 @@ export default function App() {
       <View style={styles.screen}>
         <StatusBar hidden />
         <View style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}>
+          {selectedPhotoRecord ? (
+            <Image
+              source={{ uri: selectedPhotoRecord.fileUri }}
+              resizeMode="contain"
+              style={[
+                styles.detailPhoto,
+                {
+                  left: CAMERA_AREA.x * scale,
+                  top: CAMERA_AREA.y * scale,
+                  width: CAMERA_AREA.width * scale,
+                  height: CAMERA_AREA.height * scale,
+                },
+              ]}
+            />
+          ) : null}
           <Svg
             width="100%"
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={selectedPhotoRecord ? 'none' : '#ffffff'} />
             <Rect
               x={0}
               y={0}
@@ -2795,10 +3699,28 @@ export default function App() {
               strokeWidth={1}
             />
 
-            <CapsuleButton label="삭제하기" {...HOME_BUTTON} x={20} />
+            <CapsuleButton label="삭제하기" {...HOME_BUTTON} x={20} onPress={deleteSelectedPhoto} />
             <CapsuleButton label="닫기" {...HOME_BUTTON} onPress={() => setActiveScreen('album')} />
-            <CapsuleButton label="사진공유" {...HOME_BUTTON} x={BOARD_WIDTH - 20 - HOME_BUTTON.width} />
+            <CapsuleButton label="사진공유" {...HOME_BUTTON} x={BOARD_WIDTH - 20 - HOME_BUTTON.width} onPress={shareSelectedPhoto} />
           </Svg>
+          <Pressable
+            style={boardPressableStyle(20, HOME_BUTTON.y, HOME_BUTTON.width, HOME_BUTTON.height, scale)}
+            onPress={deleteSelectedPhoto}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
+          <Pressable
+            style={boardPressableStyle(HOME_BUTTON.x, HOME_BUTTON.y, HOME_BUTTON.width, HOME_BUTTON.height, scale)}
+            onPress={() => setActiveScreen('album')}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
+          <Pressable
+            style={boardPressableStyle(BOARD_WIDTH - 20 - HOME_BUTTON.width, HOME_BUTTON.y, HOME_BUTTON.width, HOME_BUTTON.height, scale)}
+            onPress={shareSelectedPhoto}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
         </View>
       </View>
     );
@@ -3008,6 +3930,14 @@ export default function App() {
                 activeDocumentScreen,
                 draftValuesByScreen[activeDocumentScreen],
               );
+              const fieldKey = getTableTextFieldKey(activeDocumentScreen, text.key);
+
+              if (
+                selectedInputField?.screenKey === activeDocumentScreen
+                && fieldKey === selectedInputField.fieldKey
+              ) {
+                return null;
+              }
 
               return (
                 <SvgText
@@ -3060,15 +3990,7 @@ export default function App() {
             ) : null}
 
             {PRIMARY_ACTION_BUTTONS.map((button) => (
-              <G
-                key={`primary-action-${button.key}`}
-                onPress={
-                  button.key === 'album'
-                    ? () => openScreenFromDocument('album')
-                    : button.key === 'camera'
-                      ? () => openPhotoScreen(activeDocumentScreen)
-                      : () => openScreenFromDocument('recentRecords')
-                }>
+              <G key={`primary-action-${button.key}`}>
                 <CapsuleRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
@@ -3080,18 +4002,27 @@ export default function App() {
                   alignmentBaseline="central">
                   {button.label}
                 </SvgText>
+                <Rect
+                  x={button.x}
+                  y={PRIMARY_ACTION_BUTTON_TOP}
+                  width={PRIMARY_ACTION_BUTTON_WIDTH}
+                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                  fill="#FFFFFF"
+                  opacity={0.01}
+                  onPress={
+                    button.key === 'album'
+                      ? () => openScreenFromDocument('album')
+                      : button.key === 'camera'
+                        ? () => openPhotoScreen(activeDocumentScreen)
+                        : () => openRecentRecordsFromDocument(activeDocumentScreen)
+                  }
+                />
               </G>
             ))}
 
             {isRebarDocumentScreen(activeDocumentScreen)
               ? SYMBOL_ACTION_BUTTONS.map((button) => (
-                  <G
-                    key={`symbol-action-${button.key}`}
-                    onPress={
-                      button.key === 'symbol-list'
-                        ? () => openScreenFromDocument('symbolList')
-                        : () => saveCurrentSymbol(activeDocumentScreen)
-                    }>
+                  <G key={`symbol-action-${button.key}`}>
                     <CapsuleRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                     <SvgText
                       x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
@@ -3103,6 +4034,19 @@ export default function App() {
                       alignmentBaseline="central">
                       {button.label}
                     </SvgText>
+                    <Rect
+                      x={button.x}
+                      y={SYMBOL_ACTION_BUTTON_TOP}
+                      width={PRIMARY_ACTION_BUTTON_WIDTH}
+                      height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                      fill="#FFFFFF"
+                      opacity={0.01}
+                      onPress={
+                        button.key === 'symbol-list'
+                          ? () => openScreenFromDocument('symbolList')
+                          : () => saveCurrentSymbol(activeDocumentScreen)
+                      }
+                    />
                   </G>
                 ))
               : null}
@@ -3122,9 +4066,7 @@ export default function App() {
             </G>
 
             {FOOTER_ACTION_BUTTONS.map((button) => (
-              <G
-                key={`footer-action-${button.key}`}
-                onPress={button.key === 'notice' ? () => openScreenFromDocument('notice') : undefined}>
+              <G key={`footer-action-${button.key}`}>
                 <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
@@ -3136,10 +4078,263 @@ export default function App() {
                   alignmentBaseline="central">
                   {button.label}
                 </SvgText>
+                {button.key === 'notice' ? (
+                  <Rect
+                    x={button.x}
+                    y={FOOTER_ACTION_BUTTON_TOP}
+                    width={PRIMARY_ACTION_BUTTON_WIDTH}
+                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                    fill="#FFFFFF"
+                    opacity={0.01}
+                    onPress={() => openScreenFromDocument('notice')}
+                  />
+                ) : null}
               </G>
             ))}
           </Svg>
+          <Pressable
+            style={boardPressableStyle(0, 0, BOARD_WIDTH, BOARD_HEIGHT, qualityScale)}
+            onPress={() => {
+              saveSelectedInputValue(inputValue, true);
+              Keyboard.dismiss();
+            }}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
+          {DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen].map((target) => {
+            const top = documentTableY(target.top, activeDocumentScreen);
+            const bottom = documentTableY(target.bottom, activeDocumentScreen);
+
+            return (
+              <Pressable
+                key={`document-input-pressable-${target.key}`}
+                style={boardPressableStyle(target.left, top, target.right - target.left, bottom - top, qualityScale)}
+                onPress={() => selectDocumentInputField(activeDocumentScreen, target.fieldKey)}
+              >
+                <View style={styles.touchTarget} />
+              </Pressable>
+            );
+          })}
+          <Pressable
+            style={boardPressableStyle(
+              70,
+              documentTableY(169.571, activeDocumentScreen),
+              165,
+              documentTableY(199.571, activeDocumentScreen) - documentTableY(169.571, activeDocumentScreen),
+              qualityScale,
+            )}
+            onPress={() => openScreenFromDocument('boardSelect')}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
+          {(() => {
+            const dateTarget = getDateTarget(activeDocumentScreen);
+            const top = documentTableY(dateTarget.top, activeDocumentScreen);
+            const bottom = documentTableY(dateTarget.bottom, activeDocumentScreen);
+
+            return (
+              <Pressable
+                style={boardPressableStyle(dateTarget.left, top, dateTarget.right - dateTarget.left, bottom - top, qualityScale)}
+                onPress={() => openCalendarOverlay(activeDocumentScreen)}
+              >
+                <View style={styles.touchTarget} />
+              </Pressable>
+            );
+          })()}
+          {PRIMARY_ACTION_BUTTONS.map((button) => (
+            <Pressable
+              key={`primary-action-pressable-${button.key}`}
+              style={boardPressableStyle(button.x, PRIMARY_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={
+                button.key === 'album'
+                  ? () => openScreenFromDocument('album')
+                  : button.key === 'camera'
+                    ? () => openPhotoScreen(activeDocumentScreen)
+                    : () => openRecentRecordsFromDocument(activeDocumentScreen)
+              }
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ))}
+          {isRebarDocumentScreen(activeDocumentScreen)
+            ? SYMBOL_ACTION_BUTTONS.map((button) => (
+                <Pressable
+                  key={`symbol-action-pressable-${button.key}`}
+                  style={boardPressableStyle(button.x, SYMBOL_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+                  onPress={
+                    button.key === 'symbol-list'
+                      ? () => openScreenFromDocument('symbolList')
+                      : () => saveCurrentSymbol(activeDocumentScreen)
+                  }
+                >
+                  <View style={styles.touchTarget} />
+                </Pressable>
+              ))
+            : null}
+          {FOOTER_ACTION_BUTTONS.map((button) => (
+            <Pressable
+              key={`footer-action-pressable-${button.key}`}
+              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              onPress={
+                button.key === 'notice'
+                  ? () => openScreenFromDocument('notice')
+                  : button.key === 'app-share'
+                    ? goHome
+                    : undefined
+              }
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ))}
         </View>
+        {selectedInputField?.screenKey === activeDocumentScreen ? (() => {
+          const inputTargets = DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen];
+          const targetIndex = inputTargets.findIndex((inputTarget) => (
+            inputTarget.fieldKey === selectedInputField.fieldKey
+          ));
+          const target = inputTargets[targetIndex];
+          const hasNextTarget = targetIndex >= 0 && targetIndex < inputTargets.length - 1;
+          const isNumericField = isNumericInputField(selectedInputField.fieldKey);
+          const tableText = getDocumentTableTexts(documentScreen.title, activeDocumentScreen).find((text) => (
+            getTableTextFieldKey(activeDocumentScreen, text.key) === selectedInputField.fieldKey
+          ));
+
+          if (!target) {
+            return null;
+          }
+
+          const top = documentTableY(target.top, activeDocumentScreen);
+          const bottom = documentTableY(target.bottom, activeDocumentScreen);
+
+          return (
+            <>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.inlineDocumentInputHighlight,
+                  boardPressableStyle(target.left + 1, top + 1, target.right - target.left - 2, bottom - top - 2, qualityScale),
+                ]}
+              />
+              <TextInput
+                value={inputValue}
+                onChangeText={changeSelectedInputValue}
+                autoFocus
+                selectTextOnFocus
+                keyboardType={getDocumentInputKeyboardType(selectedInputField.fieldKey)}
+                showSoftInputOnFocus={!isNumericField}
+                returnKeyType={hasNextTarget ? 'next' : 'done'}
+                blurOnSubmit={false}
+                onSubmitEditing={moveToNextDocumentInputField}
+                onBlur={() => saveSelectedInputValue(inputValue, false)}
+                style={[
+                  styles.inlineDocumentInput,
+                  {
+                    fontSize: tableText?.fontSize ?? 16,
+                    textAlign: tableText?.anchor === 'middle' ? 'center' : tableText?.anchor === 'end' ? 'right' : 'left',
+                  },
+                  boardPressableStyle(target.left + 1, top + 1, target.right - target.left - 2, bottom - top - 2, qualityScale),
+                ]}
+              />
+            </>
+          );
+        })() : null}
+        {selectedInputField?.screenKey === activeDocumentScreen && isNumericInputField(selectedInputField.fieldKey) ? (() => {
+          const inputTargets = DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen];
+          const targetIndex = inputTargets.findIndex((inputTarget) => (
+            inputTarget.fieldKey === selectedInputField.fieldKey
+          ));
+          const hasNextTarget = targetIndex >= 0 && targetIndex < inputTargets.length - 1;
+          const minusEnabled = allowsMinusInput(selectedInputField.fieldKey);
+          const rows = [
+            ['7', '8', '9'],
+            ['4', '5', '6'],
+            ['1', '2', '3'],
+            ['minus', '0', 'dot'],
+          ];
+
+          return (
+            <View style={[styles.numericKeypadOverlay, boardPressableStyle(20, 505, 320, 250, qualityScale)]}>
+              {rows.map((row, rowIndex) => (
+                <View key={`numeric-key-row-${rowIndex}`} style={styles.numericKeypadRow}>
+                  {row.map((key) => {
+                    const disabled = key === 'minus' && !minusEnabled;
+                    const label = key === 'minus' ? '-' : key === 'dot' ? '.' : key;
+
+                    return (
+                      <Pressable
+                        key={`numeric-key-${key}`}
+                        disabled={disabled}
+                        style={[styles.numericKeypadButton, disabled ? styles.numericKeypadButtonDisabled : null]}
+                        onPress={() => pressNumericKey(key)}
+                      >
+                        <Text style={[styles.numericKeypadButtonText, disabled ? styles.numericKeypadButtonTextDisabled : null]}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+              <View style={styles.numericKeypadRow}>
+                <Pressable style={styles.numericKeypadButton} onPress={() => pressNumericKey('backspace')}>
+                  <Text style={styles.numericKeypadButtonText}>삭제</Text>
+                </Pressable>
+                <Pressable style={styles.numericKeypadWideButton} onPress={moveToNextDocumentInputField}>
+                  <Text style={styles.numericKeypadButtonText}>{hasNextTarget ? '다음' : '완료'}</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })() : null}
+        {calendarScreen === activeDocumentScreen ? (() => {
+          const { firstWeekday, days } = getMonthDays(calendarMonth);
+          const calendarCells = [
+            ...Array.from({ length: firstWeekday }, () => null),
+            ...days,
+          ];
+
+          return (
+            <View style={[styles.calendarOverlay, boardPressableStyle(30, 210, 300, 300, qualityScale)]}>
+              <View style={styles.calendarHeader}>
+                <Pressable
+                  style={styles.calendarNavButton}
+                  onPress={() => setCalendarMonth((previous) => new Date(previous.getFullYear(), previous.getMonth() - 1, 1))}
+                >
+                  <Text style={styles.calendarNavText}>{'<'}</Text>
+                </Pressable>
+                <Text style={styles.calendarTitle}>
+                  {`${calendarMonth.getFullYear()}.${pad2(calendarMonth.getMonth() + 1)}`}
+                </Text>
+                <Pressable
+                  style={styles.calendarNavButton}
+                  onPress={() => setCalendarMonth((previous) => new Date(previous.getFullYear(), previous.getMonth() + 1, 1))}
+                >
+                  <Text style={styles.calendarNavText}>{'>'}</Text>
+                </Pressable>
+              </View>
+              <View style={styles.calendarWeekRow}>
+                {KOREAN_WEEKDAYS.map((weekday) => (
+                  <Text key={`calendar-weekday-${weekday}`} style={styles.calendarWeekday}>{weekday}</Text>
+                ))}
+              </View>
+              <View style={styles.calendarGrid}>
+                {calendarCells.map((date, index) => (
+                  <Pressable
+                    key={`calendar-cell-${index}`}
+                    style={styles.calendarDayCell}
+                    disabled={!date}
+                    onPress={() => date ? selectCalendarDate(activeDocumentScreen, date) : undefined}
+                  >
+                    <Text style={styles.calendarDayText}>{date ? date.getDate() : ''}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable style={styles.calendarCloseButton} onPress={() => setCalendarScreen(null)}>
+                <Text style={styles.calendarCloseText}>닫기</Text>
+              </Pressable>
+            </View>
+          );
+        })() : null}
       </View>
     );
   }
@@ -3148,12 +4343,28 @@ export default function App() {
     <View style={styles.screen}>
       <StatusBar hidden />
       <View style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}>
+        {isPhotoScreenKey(activeScreen) ? (
+          <CameraView
+            ref={cameraRef}
+            facing="back"
+            mode="picture"
+            style={[
+              styles.cameraPreview,
+              {
+                left: CAMERA_AREA.x * scale,
+                top: CAMERA_AREA.y * scale,
+                width: CAMERA_AREA.width * scale,
+                height: CAMERA_AREA.height * scale,
+              },
+            ]}
+          />
+        ) : null}
         <Svg
           width="100%"
           height="100%"
           viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
           preserveAspectRatio="xMidYMid meet">
-          <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+          <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="none" />
           <Rect
             x={0}
             y={0}
@@ -3227,7 +4438,11 @@ export default function App() {
           {activeScreen === 'columnRebarPhoto' ? <ColumnRebarPhotoDocumentTable /> : null}
           {activeScreen === 'beamRebarPhoto' ? <BeamRebarPhotoDocumentTable /> : null}
 
-          <CapsuleButton label="사진찍기" {...PHOTO_BUTTON} />
+          <CapsuleButton
+            label="사진찍기"
+            {...PHOTO_BUTTON}
+            onPress={isPhotoScreenKey(activeScreen) ? () => capturePhoto(activeScreen) : undefined}
+          />
           <CapsuleButton
             label="홈"
             {...HOME_BUTTON}
@@ -3241,6 +4456,25 @@ export default function App() {
             }
           />
         </Svg>
+        {isPhotoScreenKey(activeScreen) ? (
+          <>
+            <Pressable
+              style={boardPressableStyle(PHOTO_BUTTON.x, PHOTO_BUTTON.y, PHOTO_BUTTON.width, PHOTO_BUTTON.height, scale)}
+              onPress={() => capturePhoto(activeScreen)}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+            <Pressable
+              style={boardPressableStyle(HOME_BUTTON.x, HOME_BUTTON.y, HOME_BUTTON.width, HOME_BUTTON.height, scale)}
+              onPress={() => {
+                setLastDocumentScreen(DOCUMENT_SCREEN_BY_PHOTO[activeScreen]);
+                setActiveScreen(DOCUMENT_SCREEN_BY_PHOTO[activeScreen]);
+              }}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          </>
+        ) : null}
       </View>
     </View>
   );
@@ -3259,55 +4493,145 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     backgroundColor: '#ffffff',
   },
-  inputModalBackdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+  cameraPreview: {
+    position: 'absolute',
   },
-  inputModalCard: {
-    width: 280,
+  detailPhoto: {
+    position: 'absolute',
+    backgroundColor: '#ffffff',
+  },
+  touchTarget: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  inlineDocumentInput: {
+    position: 'absolute',
+    margin: 0,
+    paddingHorizontal: 6,
+    paddingVertical: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    color: '#000000',
+    fontSize: 16,
+    textAlign: 'left',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+  },
+  inlineDocumentInputHighlight: {
+    position: 'absolute',
+    backgroundColor: '#C6F35E',
+  },
+  calendarOverlay: {
+    position: 'absolute',
     borderWidth: 1,
     borderColor: '#000000',
-    borderRadius: 8,
     backgroundColor: '#ffffff',
-    padding: 16,
+    padding: 10,
   },
-  inputModalTitle: {
-    color: '#000000',
-    fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginBottom: 12,
+  calendarHeader: {
+    height: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  inputModalTextInput: {
-    height: 42,
+  calendarNavButton: {
+    width: 38,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#000000',
     borderRadius: 4,
+  },
+  calendarNavText: {
+    color: '#000000',
+    fontSize: 18,
+  },
+  calendarTitle: {
+    color: '#000000',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  calendarWeekRow: {
+    flexDirection: 'row',
+    height: 28,
+    alignItems: 'center',
+  },
+  calendarWeekday: {
+    flex: 1,
+    color: '#000000',
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  calendarDayCell: {
+    width: `${100 / 7}%`,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarDayText: {
     color: '#000000',
     fontSize: 16,
-    paddingHorizontal: 10,
   },
-  inputModalActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginTop: 14,
-  },
-  inputModalButton: {
-    flex: 1,
-    height: 36,
+  calendarCloseButton: {
+    height: 30,
+    marginTop: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#000000',
-    borderRadius: 18,
-    backgroundColor: '#ffffff',
+    borderRadius: 4,
   },
-  inputModalButtonText: {
+  calendarCloseText: {
     color: '#000000',
     fontSize: 16,
+  },
+  numericKeypadOverlay: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderColor: '#000000',
+    backgroundColor: '#f2f2f2',
+    padding: 8,
+  },
+  numericKeypadRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  numericKeypadButton: {
+    flex: 1,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#000000',
+    borderRadius: 6,
+    backgroundColor: '#ffffff',
+  },
+  numericKeypadWideButton: {
+    flex: 2,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#000000',
+    borderRadius: 6,
+    backgroundColor: '#ffffff',
+  },
+  numericKeypadButtonDisabled: {
+    borderColor: '#999999',
+    backgroundColor: '#dddddd',
+  },
+  numericKeypadButtonText: {
+    color: '#000000',
+    fontSize: 18,
     fontWeight: '700',
+  },
+  numericKeypadButtonTextDisabled: {
+    color: '#888888',
   },
 });

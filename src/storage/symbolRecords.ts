@@ -70,6 +70,27 @@ export async function saveSymbolRecord(
   );
 }
 
+export async function hasSymbolRecord(boardKey: BoardKey, symbolName: string) {
+  const trimmedSymbolName = symbolName.trim();
+
+  if (!trimmedSymbolName) {
+    return false;
+  }
+
+  const database = await getAppDatabaseAsync();
+  const row = await database.getFirstAsync<{ id: number }>(
+    `SELECT id
+     FROM symbol_records
+     WHERE board_key = ?
+       AND symbol_name = ?
+     LIMIT 1`,
+    boardKey,
+    trimmedSymbolName,
+  );
+
+  return !!row;
+}
+
 export async function loadSymbolRecords(boardKey: BoardKey): Promise<SymbolRecord[]> {
   const database = await getAppDatabaseAsync();
   const rows = await database.getAllAsync<SymbolRecordRow>(
