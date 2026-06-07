@@ -1,5 +1,7 @@
-import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { G, Line, Polygon, Rect, Text as SvgText, TSpan } from 'react-native-svg';
+
+const loadingLogo = require('./assets/loading-logo.png');
 
 import {
   dxfLines as qualityLines,
@@ -45,7 +47,9 @@ import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: ActiveScreenKey = 'notice';
+const ACTIVE_SCREEN: ActiveScreenKey = 'loading';
+const LOADING_LOGO_WIDTH = 200;
+const LOADING_LOGO_HEIGHT = (LOADING_LOGO_WIDTH * 244) / 826;
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
@@ -105,6 +109,9 @@ type SiteSelectScreenKey = 'siteSelect';
 type RecentRecordsScreenKey = 'recentRecords';
 type SymbolListScreenKey = 'symbolList';
 type NoticeScreenKey = 'notice';
+type AlbumScreenKey = 'album';
+type DetailViewScreenKey = 'detailView';
+type LoadingScreenKey = 'loading';
 type ActiveScreenKey =
   | DocumentScreenKey
   | PhotoScreenKey
@@ -112,7 +119,10 @@ type ActiveScreenKey =
   | SiteSelectScreenKey
   | RecentRecordsScreenKey
   | SymbolListScreenKey
-  | NoticeScreenKey;
+  | NoticeScreenKey
+  | AlbumScreenKey
+  | DetailViewScreenKey
+  | LoadingScreenKey;
 
 const DOCUMENT_SCREENS = {
   quality: {
@@ -272,6 +282,18 @@ const SITE_SELECT_FILTER_BUTTON = {
   width: 100,
   height: 30,
 };
+const ALBUM_SITE_CAPSULE = {
+  x: (BOARD_WIDTH - 320) / 2,
+  y: 70,
+  width: 320,
+  height: 40,
+};
+const ALBUM_SITE_SELECT_CAPSULE = {
+  x: ALBUM_SITE_CAPSULE.x + ALBUM_SITE_CAPSULE.width - 5 - 80,
+  y: ALBUM_SITE_CAPSULE.y + (ALBUM_SITE_CAPSULE.height - 30) / 2,
+  width: 80,
+  height: 30,
+};
 
 const PHOTO_BUTTON = {
   x: (BOARD_WIDTH - 70) / 2,
@@ -280,6 +302,9 @@ const PHOTO_BUTTON = {
   height: 70,
   radius: 10,
 };
+const DETAIL_SWIPE_AREA_TOP = CAMERA_AREA.y + CAMERA_AREA.height + 30;
+const DETAIL_SWIPE_AREA_HEIGHT = 40;
+const DETAIL_SWIPE_AREA_BOTTOM = DETAIL_SWIPE_AREA_TOP + DETAIL_SWIPE_AREA_HEIGHT;
 
 const HOME_BUTTON = {
   x: (BOARD_WIDTH - 90) / 2,
@@ -331,13 +356,28 @@ function isNoticeScreenKey(screenKey: ActiveScreenKey): screenKey is NoticeScree
   return screenKey === 'notice';
 }
 
+function isAlbumScreenKey(screenKey: ActiveScreenKey): screenKey is AlbumScreenKey {
+  return screenKey === 'album';
+}
+
+function isDetailViewScreenKey(screenKey: ActiveScreenKey): screenKey is DetailViewScreenKey {
+  return screenKey === 'detailView';
+}
+
+function isLoadingScreenKey(screenKey: ActiveScreenKey): screenKey is LoadingScreenKey {
+  return screenKey === 'loading';
+}
+
 function isDocumentScreenKey(screenKey: ActiveScreenKey): screenKey is DocumentScreenKey {
   return !isPhotoScreenKey(screenKey)
     && !isBoardSelectScreenKey(screenKey)
     && !isSiteSelectScreenKey(screenKey)
     && !isRecentRecordsScreenKey(screenKey)
     && !isSymbolListScreenKey(screenKey)
-    && !isNoticeScreenKey(screenKey);
+    && !isNoticeScreenKey(screenKey)
+    && !isAlbumScreenKey(screenKey)
+    && !isDetailViewScreenKey(screenKey)
+    && !isLoadingScreenKey(screenKey);
 }
 
 function isQualityCountDividerLine(line: { x1: number; y1: number; x2: number; y2: number }) {
@@ -1930,6 +1970,219 @@ export default function App() {
               </G>
             ))}
           </Svg>
+        </View>
+      </View>
+    );
+  }
+
+  if (ACTIVE_SCREEN === 'album') {
+    return (
+      <View style={styles.qualityScreen}>
+        <StatusBar hidden />
+        <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet">
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect
+              x={0}
+              y={0}
+              width={BOARD_WIDTH}
+              height={BOARD_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+
+            <G>
+              <Rect
+                x={ALBUM_SITE_CAPSULE.x}
+                y={ALBUM_SITE_CAPSULE.y}
+                width={ALBUM_SITE_CAPSULE.width}
+                height={ALBUM_SITE_CAPSULE.height}
+                rx={ALBUM_SITE_CAPSULE.height / 2}
+                ry={ALBUM_SITE_CAPSULE.height / 2}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={1}
+              />
+              <SvgText
+                x={ALBUM_SITE_CAPSULE.x + 20}
+                y={ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="700"
+                textAnchor="start"
+                alignmentBaseline="central">
+                현장명
+              </SvgText>
+              <Rect
+                x={ALBUM_SITE_SELECT_CAPSULE.x}
+                y={ALBUM_SITE_SELECT_CAPSULE.y}
+                width={ALBUM_SITE_SELECT_CAPSULE.width}
+                height={ALBUM_SITE_SELECT_CAPSULE.height}
+                rx={ALBUM_SITE_SELECT_CAPSULE.height / 2}
+                ry={ALBUM_SITE_SELECT_CAPSULE.height / 2}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={1}
+              />
+              <SvgText
+                x={ALBUM_SITE_SELECT_CAPSULE.x + 8}
+                y={ALBUM_SITE_SELECT_CAPSULE.y + ALBUM_SITE_SELECT_CAPSULE.height / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="700"
+                textAnchor="start"
+                alignmentBaseline="central">
+                현장선택
+              </SvgText>
+            </G>
+
+            <G>
+              <Rect
+                x={SHARE_BUTTON_X}
+                y={SHARE_BUTTON_Y}
+                width={SHARE_BUTTON_WIDTH}
+                height={SHARE_BUTTON_HEIGHT}
+                rx={SHARE_BUTTON_HEIGHT / 2}
+                ry={SHARE_BUTTON_HEIGHT / 2}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={1}
+              />
+              <SvgText
+                x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
+                y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="700"
+                textAnchor="middle"
+                alignmentBaseline="central">
+                사진공유
+              </SvgText>
+            </G>
+
+            {FOOTER_ACTION_BUTTONS.map((button) => (
+              <G key={`album-footer-action-${button.key}`}>
+                <Rect
+                  x={button.x}
+                  y={FOOTER_ACTION_BUTTON_TOP}
+                  width={PRIMARY_ACTION_BUTTON_WIDTH}
+                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth={1}
+                />
+                <SvgText
+                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  fill="#000000"
+                  fontSize={16}
+                  fontWeight="700"
+                  textAnchor="middle"
+                  alignmentBaseline="central">
+                  {button.key === 'app-share' ? '홈' : button.label}
+                </SvgText>
+              </G>
+            ))}
+          </Svg>
+        </View>
+      </View>
+    );
+  }
+
+  if (ACTIVE_SCREEN === 'detailView') {
+    return (
+      <View style={styles.screen}>
+        <StatusBar hidden />
+        <View style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet">
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect
+              x={0}
+              y={0}
+              width={BOARD_WIDTH}
+              height={BOARD_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Rect
+              x={CAMERA_AREA.x}
+              y={CAMERA_AREA.y}
+              width={CAMERA_AREA.width}
+              height={CAMERA_AREA.height}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Line
+              x1={0}
+              y1={DETAIL_SWIPE_AREA_TOP}
+              x2={BOARD_WIDTH}
+              y2={DETAIL_SWIPE_AREA_TOP}
+              stroke="#000000"
+              strokeWidth={1}
+            />
+            <Line
+              x1={0}
+              y1={DETAIL_SWIPE_AREA_BOTTOM}
+              x2={BOARD_WIDTH}
+              y2={DETAIL_SWIPE_AREA_BOTTOM}
+              stroke="#000000"
+              strokeWidth={1}
+            />
+
+            <CapsuleButton label="삭제하기" {...HOME_BUTTON} x={20} />
+            <CapsuleButton label="닫기" {...HOME_BUTTON} />
+            <CapsuleButton label="사진공유" {...HOME_BUTTON} x={BOARD_WIDTH - 20 - HOME_BUTTON.width} />
+          </Svg>
+        </View>
+      </View>
+    );
+  }
+
+  if (ACTIVE_SCREEN === 'loading') {
+    return (
+      <View style={styles.qualityScreen}>
+        <StatusBar hidden />
+        <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet">
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect
+              x={0}
+              y={0}
+              width={BOARD_WIDTH}
+              height={BOARD_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+          </Svg>
+          <Image
+            source={loadingLogo}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              left: ((BOARD_WIDTH - LOADING_LOGO_WIDTH) / 2) * qualityScale,
+              top: (((BOARD_HEIGHT - LOADING_LOGO_HEIGHT) / 2) - 60) * qualityScale,
+              width: LOADING_LOGO_WIDTH * qualityScale,
+              height: LOADING_LOGO_HEIGHT * qualityScale,
+            }}
+          />
         </View>
       </View>
     );
