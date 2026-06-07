@@ -1,5 +1,16 @@
 import { Image, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { G, Image as SvgImage, Line, Polygon, Rect, Text as SvgText, TSpan } from 'react-native-svg';
+import Svg, {
+  Defs,
+  G,
+  Image as SvgImage,
+  LinearGradient,
+  Line,
+  Polygon,
+  Rect,
+  Stop,
+  Text as SvgText,
+  TSpan,
+} from 'react-native-svg';
 
 const loadingLogo = require('./assets/loading-logo.png');
 const changeIcon = require('./assets/change-icon.png');
@@ -48,12 +59,18 @@ import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: ActiveScreenKey = 'quality';
+const ACTIVE_SCREEN: ActiveScreenKey = 'notice';
 const LOADING_LOGO_WIDTH = 200;
 const LOADING_LOGO_HEIGHT = (LOADING_LOGO_WIDTH * 244) / 826;
 const WORK_TYPE_ICON_RIGHT_X = 235;
 const WORK_TYPE_ICON_RIGHT_PADDING = 8;
 const WORK_TYPE_ICON_MAX_SIZE = 20;
+const CAPSULE_FILL_GRADIENT_ID = 'capsule-fill-gradient';
+const CAPSULE_STROKE_GRADIENT_ID = 'capsule-stroke-gradient';
+const CAPSULE_FILL = `url(#${CAPSULE_FILL_GRADIENT_ID})`;
+const CAPSULE_STROKE = `url(#${CAPSULE_STROKE_GRADIENT_ID})`;
+const CAPSULE_STROKE_WIDTH = 3;
+const INPUT_TEXT_COLOR = '#B5C7C2';
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
@@ -526,6 +543,14 @@ function getDocumentTextLabel(text: string, screenTitle: string) {
   return text === '콘크리트 품질시험' ? screenTitle : text;
 }
 
+function isInputText(label: string | string[]) {
+  return label === '\uC785\uB825';
+}
+
+function getTextFill(label: string | string[]) {
+  return isInputText(label) ? INPUT_TEXT_COLOR : '#000000';
+}
+
 
 function tableCellCenter(left: number, top: number, right: number, bottom: number, screenKey: DocumentScreenKey = 'quality') {
   return {
@@ -787,17 +812,7 @@ function CapsuleButton({
 }) {
   return (
     <>
-      <Rect
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        rx={radius ?? height / 2}
-        ry={radius ?? height / 2}
-        fill="none"
-        stroke="#000000"
-        strokeWidth={1}
-      />
+      <CapsuleRect x={x} y={y} width={width} height={height} radius={radius} />
       <SvgText
         x={x + width / 2}
         y={y + height / 2}
@@ -808,6 +823,52 @@ function CapsuleButton({
         alignmentBaseline="central">
         {label}
       </SvgText>
+    </>
+  );
+}
+
+function CapsuleGradients() {
+  return (
+    <Defs>
+      <LinearGradient id={CAPSULE_FILL_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+        <Stop offset="0" stopColor="#ffffff" stopOpacity="1" />
+        <Stop offset="1" stopColor="#999999" stopOpacity="1" />
+      </LinearGradient>
+      <LinearGradient id={CAPSULE_STROKE_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+        <Stop offset="0" stopColor="#ffffff" stopOpacity="1" />
+        <Stop offset="1" stopColor="#999999" stopOpacity="1" />
+      </LinearGradient>
+    </Defs>
+  );
+}
+
+function CapsuleRect({
+  x,
+  y,
+  width,
+  height,
+  radius,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius?: number;
+}) {
+  return (
+    <>
+      <CapsuleGradients />
+      <Rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        rx={radius ?? height / 2}
+        ry={radius ?? height / 2}
+        fill={CAPSULE_FILL}
+        stroke={CAPSULE_STROKE}
+        strokeWidth={CAPSULE_STROKE_WIDTH}
+      />
     </>
   );
 }
@@ -987,7 +1048,7 @@ function FoundationRebarPhotoDocumentTable() {
           key={`foundation-rebar-photo-text-${text.key}`}
           x={foundationRebarPhotoTableX(text.x)}
           y={foundationRebarPhotoTableY(text.y)}
-          fill="#000000"
+          fill={getTextFill(text.label)}
           fontSize={text.fontSize * FOUNDATION_REBAR_PHOTO_TABLE_SCALE}
           fontWeight="700"
           textAnchor={text.anchor}
@@ -1051,7 +1112,7 @@ function FoundationSlabRebarPhotoDocumentTable() {
           key={`foundation-slab-rebar-photo-text-${text.key}`}
           x={foundationSlabRebarPhotoTableX(text.x)}
           y={foundationSlabRebarPhotoTableY(text.y)}
-          fill="#000000"
+          fill={getTextFill(text.label)}
           fontSize={text.fontSize * FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE}
           fontWeight="700"
           textAnchor={text.anchor}
@@ -1136,7 +1197,7 @@ function WallRebarPhotoDocumentTable() {
           key={`wall-rebar-photo-text-${text.key}`}
           x={wallRebarPhotoTableX(text.x)}
           y={wallRebarPhotoTableY(text.y)}
-          fill="#000000"
+          fill={getTextFill(text.label)}
           fontSize={text.fontSize * WALL_REBAR_PHOTO_TABLE_SCALE}
           fontWeight="700"
           textAnchor={text.anchor}
@@ -1241,7 +1302,7 @@ function ColumnRebarPhotoDocumentTable() {
           key={`column-rebar-photo-text-${text.key}`}
           x={columnRebarPhotoTableX(text.x)}
           y={columnRebarPhotoTableY(text.y)}
-          fill="#000000"
+          fill={getTextFill(text.label)}
           fontSize={text.fontSize * COLUMN_REBAR_PHOTO_TABLE_SCALE}
           fontWeight="700"
           textAnchor={text.anchor}
@@ -1346,7 +1407,7 @@ function BeamRebarPhotoDocumentTable() {
           key={`beam-rebar-photo-text-${text.key}`}
           x={beamRebarPhotoTableX(text.x)}
           y={beamRebarPhotoTableY(text.y)}
-          fill="#000000"
+          fill={getTextFill(text.label)}
           fontSize={text.fontSize * BEAM_REBAR_PHOTO_TABLE_SCALE}
           fontWeight="700"
           textAnchor={text.anchor}
@@ -1441,17 +1502,7 @@ export default function App() {
 
               return (
                 <G key={`board-select-button-${label}`}>
-                  <Rect
-                    x={BOARD_SELECT_BUTTON_X}
-                    y={y}
-                    width={BOARD_SELECT_BUTTON_WIDTH}
-                    height={BOARD_SELECT_BUTTON_HEIGHT}
-                    rx={BOARD_SELECT_BUTTON_HEIGHT / 2}
-                    ry={BOARD_SELECT_BUTTON_HEIGHT / 2}
-                    fill="none"
-                    stroke="#000000"
-                    strokeWidth={1}
-                  />
+                  <CapsuleRect x={BOARD_SELECT_BUTTON_X} y={y} width={BOARD_SELECT_BUTTON_WIDTH} height={BOARD_SELECT_BUTTON_HEIGHT} radius={BOARD_SELECT_BUTTON_HEIGHT / 2} />
                   <SvgText
                     x={BOARD_SELECT_BUTTON_X + BOARD_SELECT_BUTTON_WIDTH / 2}
                     y={y + BOARD_SELECT_BUTTON_HEIGHT / 2}
@@ -1477,17 +1528,7 @@ export default function App() {
 
             {appShareButton ? (
               <G>
-                <Rect
-                  x={appShareButton.x}
-                  y={FOOTER_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={appShareButton.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -1574,17 +1615,7 @@ export default function App() {
               Admob banner
             </SvgText>
             <G>
-              <Rect
-                x={SITE_SELECT_FILTER_BUTTON.x}
-                y={SITE_SELECT_FILTER_BUTTON.y}
-                width={SITE_SELECT_FILTER_BUTTON.width}
-                height={SITE_SELECT_FILTER_BUTTON.height}
-                rx={SITE_SELECT_FILTER_BUTTON.height / 2}
-                ry={SITE_SELECT_FILTER_BUTTON.height / 2}
-                fill="none"
-                stroke="#000000"
-                strokeWidth={1}
-              />
+              <CapsuleRect x={SITE_SELECT_FILTER_BUTTON.x} y={SITE_SELECT_FILTER_BUTTON.y} width={SITE_SELECT_FILTER_BUTTON.width} height={SITE_SELECT_FILTER_BUTTON.height} radius={SITE_SELECT_FILTER_BUTTON.height / 2} />
               <SvgText
                 x={SITE_SELECT_FILTER_BUTTON.x + SITE_SELECT_FILTER_BUTTON.width / 2}
                 y={SITE_SELECT_FILTER_BUTTON.y + SITE_SELECT_FILTER_BUTTON.height / 2}
@@ -1607,17 +1638,7 @@ export default function App() {
 
             {appShareButton ? (
               <G>
-                <Rect
-                  x={appShareButton.x}
-                  y={FOOTER_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={appShareButton.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -1738,17 +1759,7 @@ export default function App() {
               { key: 'delete-selected', label: '선택삭제', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
             ].map((button) => (
               <G key={`recent-records-action-${button.key}`}>
-                <Rect
-                  x={button.x}
-                  y={FOOTER_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -1859,17 +1870,7 @@ export default function App() {
               { key: 'delete-selected', label: '선택삭제', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
             ].map((button) => (
               <G key={`symbol-list-action-${button.key}`}>
-                <Rect
-                  x={button.x}
-                  y={FOOTER_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -1968,17 +1969,7 @@ export default function App() {
               { key: 'home', label: '홈', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
             ].map((button) => (
               <G key={`notice-action-${button.key}`}>
-                <Rect
-                  x={button.x}
-                  y={FOOTER_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -2019,17 +2010,7 @@ export default function App() {
             />
 
             <G>
-              <Rect
-                x={ALBUM_SITE_CAPSULE.x}
-                y={ALBUM_SITE_CAPSULE.y}
-                width={ALBUM_SITE_CAPSULE.width}
-                height={ALBUM_SITE_CAPSULE.height}
-                rx={ALBUM_SITE_CAPSULE.height / 2}
-                ry={ALBUM_SITE_CAPSULE.height / 2}
-                fill="none"
-                stroke="#000000"
-                strokeWidth={1}
-              />
+              <CapsuleRect x={ALBUM_SITE_CAPSULE.x} y={ALBUM_SITE_CAPSULE.y} width={ALBUM_SITE_CAPSULE.width} height={ALBUM_SITE_CAPSULE.height} radius={ALBUM_SITE_CAPSULE.height / 2} />
               <SvgText
                 x={ALBUM_SITE_CAPSULE.x + 20}
                 y={ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height / 2}
@@ -2040,17 +2021,7 @@ export default function App() {
                 alignmentBaseline="central">
                 현장명
               </SvgText>
-              <Rect
-                x={ALBUM_SITE_SELECT_CAPSULE.x}
-                y={ALBUM_SITE_SELECT_CAPSULE.y}
-                width={ALBUM_SITE_SELECT_CAPSULE.width}
-                height={ALBUM_SITE_SELECT_CAPSULE.height}
-                rx={ALBUM_SITE_SELECT_CAPSULE.height / 2}
-                ry={ALBUM_SITE_SELECT_CAPSULE.height / 2}
-                fill="none"
-                stroke="#000000"
-                strokeWidth={1}
-              />
+              <CapsuleRect x={ALBUM_SITE_SELECT_CAPSULE.x} y={ALBUM_SITE_SELECT_CAPSULE.y} width={ALBUM_SITE_SELECT_CAPSULE.width} height={ALBUM_SITE_SELECT_CAPSULE.height} radius={ALBUM_SITE_SELECT_CAPSULE.height / 2} />
               <SvgText
                 x={ALBUM_SITE_SELECT_CAPSULE.x + 8}
                 y={ALBUM_SITE_SELECT_CAPSULE.y + ALBUM_SITE_SELECT_CAPSULE.height / 2}
@@ -2064,17 +2035,7 @@ export default function App() {
             </G>
 
             <G>
-              <Rect
-                x={SHARE_BUTTON_X}
-                y={SHARE_BUTTON_Y}
-                width={SHARE_BUTTON_WIDTH}
-                height={SHARE_BUTTON_HEIGHT}
-                rx={SHARE_BUTTON_HEIGHT / 2}
-                ry={SHARE_BUTTON_HEIGHT / 2}
-                fill="none"
-                stroke="#000000"
-                strokeWidth={1}
-              />
+              <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
               <SvgText
                 x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
                 y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
@@ -2089,17 +2050,7 @@ export default function App() {
 
             {FOOTER_ACTION_BUTTONS.map((button) => (
               <G key={`album-footer-action-${button.key}`}>
-                <Rect
-                  x={button.x}
-                  y={FOOTER_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -2235,17 +2186,13 @@ export default function App() {
                 const rectHeight = bounds.maxY - bounds.minY;
 
                 return (
-                  <Rect
+                  <CapsuleRect
                     key={`quality-capsule-${index}`}
                     x={bounds.minX}
                     y={bounds.minY}
                     width={rectWidth}
                     height={rectHeight}
-                    rx={rectHeight / 2}
-                    ry={rectHeight / 2}
-                    fill="none"
-                    stroke="#000000"
-                    strokeWidth={1}
+                    radius={rectHeight / 2}
                   />
                 );
               }
@@ -2380,7 +2327,7 @@ export default function App() {
                 key={`document-table-text-${text.key}`}
                 x={text.x}
                 y={text.y}
-                fill="#000000"
+                fill={getTextFill(text.label)}
                 fontSize={text.fontSize}
                 textAnchor={text.anchor}
                 alignmentBaseline="central">
@@ -2408,17 +2355,7 @@ export default function App() {
 
             {PRIMARY_ACTION_BUTTONS.map((button) => (
               <G key={`primary-action-${button.key}`}>
-                <Rect
-                  x={button.x}
-                  y={PRIMARY_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -2435,17 +2372,7 @@ export default function App() {
             {isRebarDocumentScreen(activeDocumentScreen)
               ? SYMBOL_ACTION_BUTTONS.map((button) => (
                   <G key={`symbol-action-${button.key}`}>
-                    <Rect
-                      x={button.x}
-                      y={SYMBOL_ACTION_BUTTON_TOP}
-                      width={PRIMARY_ACTION_BUTTON_WIDTH}
-                      height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                      rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                      ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                      fill="none"
-                      stroke="#000000"
-                      strokeWidth={1}
-                    />
+                    <CapsuleRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                     <SvgText
                       x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                       y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -2461,17 +2388,7 @@ export default function App() {
               : null}
 
             <G>
-              <Rect
-                x={SHARE_BUTTON_X}
-                y={SHARE_BUTTON_Y}
-                width={SHARE_BUTTON_WIDTH}
-                height={SHARE_BUTTON_HEIGHT}
-                rx={SHARE_BUTTON_HEIGHT / 2}
-                ry={SHARE_BUTTON_HEIGHT / 2}
-                fill="none"
-                stroke="#000000"
-                strokeWidth={1}
-              />
+              <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
               <SvgText
                 x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
                 y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
@@ -2486,17 +2403,7 @@ export default function App() {
 
             {FOOTER_ACTION_BUTTONS.map((button) => (
               <G key={`footer-action-${button.key}`}>
-                <Rect
-                  x={button.x}
-                  y={FOOTER_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -2578,7 +2485,7 @@ export default function App() {
                     key={`table-text-${index}`}
                     x={placement.x}
                     y={placement.y}
-                    fill="#000000"
+                    fill={getTextFill(text.text)}
                     fontSize={getTableTextSize(text)}
                     textAnchor={placement.anchor}
                     alignmentBaseline="central"
