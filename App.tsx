@@ -1,7 +1,8 @@
 import { Image, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { G, Line, Polygon, Rect, Text as SvgText, TSpan } from 'react-native-svg';
+import Svg, { G, Image as SvgImage, Line, Polygon, Rect, Text as SvgText, TSpan } from 'react-native-svg';
 
 const loadingLogo = require('./assets/loading-logo.png');
+const changeIcon = require('./assets/change-icon.png');
 
 import {
   dxfLines as qualityLines,
@@ -47,9 +48,12 @@ import { beamRebarPhotoScreenTitle } from './src/beamRebarPhotoDxf';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
-const ACTIVE_SCREEN: ActiveScreenKey = 'loading';
+const ACTIVE_SCREEN: ActiveScreenKey = 'quality';
 const LOADING_LOGO_WIDTH = 200;
 const LOADING_LOGO_HEIGHT = (LOADING_LOGO_WIDTH * 244) / 826;
+const WORK_TYPE_ICON_RIGHT_X = 235;
+const WORK_TYPE_ICON_RIGHT_PADDING = 8;
+const WORK_TYPE_ICON_MAX_SIZE = 20;
 const TITLE_AREA_TOP = 30;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
@@ -925,6 +929,24 @@ function isWorkTypeTrianglePolyline(polyline: { points: number[][]; layer: strin
     && polyline.points.some(([x, y]) => x === 216.669 && y === 192.815)
     && polyline.points.some(([x, y]) => x === 225.834 && y === 176.939)
     && polyline.points.some(([x, y]) => x === 207.503 && y === 176.939);
+}
+
+function WorkTypeChangeIcon({ screenKey }: { screenKey: DocumentScreenKey }) {
+  const top = documentTableY(169.571, screenKey);
+  const bottom = documentTableY(199.571, screenKey);
+  const rowHeight = bottom - top;
+  const iconSize = Math.min(WORK_TYPE_ICON_MAX_SIZE, rowHeight - 4);
+
+  return (
+    <SvgImage
+      href={changeIcon}
+      x={WORK_TYPE_ICON_RIGHT_X - WORK_TYPE_ICON_RIGHT_PADDING - iconSize}
+      y={top + (rowHeight - iconSize) / 2}
+      width={iconSize}
+      height={iconSize}
+      preserveAspectRatio="xMidYMid meet"
+    />
+  );
 }
 
 function FoundationRebarPhotoDocumentTable() {
@@ -2201,6 +2223,10 @@ export default function App() {
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
 
             {documentScreen.polylines.map((polyline, index) => {
+              if (isWorkTypeTrianglePolyline(polyline)) {
+                return null;
+              }
+
               if (polyline.closed && polyline.layer === '2') {
                 const bounds = getPolylineBounds(
                   polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer)])
@@ -2248,6 +2274,8 @@ export default function App() {
                 strokeWidth={1}
               />
             ))}
+
+            <WorkTypeChangeIcon screenKey={activeDocumentScreen} />
 
             {ACTIVE_SCREEN === 'wallRebar' ? (
               <>
