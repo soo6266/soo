@@ -4714,14 +4714,24 @@ export default function App() {
           <View
             pointerEvents="none"
             style={[
-              styles.detailThumbCenterFrame,
-              {
-                left: (width - DETAIL_THUMB_WIDTH) / 2 - 3,
-                top: detailThumbStripTop + (DETAIL_THUMB_STRIP_HEIGHT - DETAIL_THUMB_HEIGHT) / 2 - 3,
-                width: DETAIL_THUMB_WIDTH + 6,
-                height: DETAIL_THUMB_HEIGHT + 6,
-              },
-            ]}
+              styles.detailThumbCenterLine,
+                {
+                  left: (width - DETAIL_THUMB_WIDTH) / 2,
+                top: detailThumbStripTop + (DETAIL_THUMB_STRIP_HEIGHT - DETAIL_THUMB_HEIGHT) / 2 - 10,
+                  width: DETAIL_THUMB_WIDTH,
+                },
+              ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.detailThumbCenterLine,
+                {
+                  left: (width - DETAIL_THUMB_WIDTH) / 2,
+                top: detailThumbStripTop + (DETAIL_THUMB_STRIP_HEIGHT + DETAIL_THUMB_HEIGHT) / 2 + 10,
+                  width: DETAIL_THUMB_WIDTH,
+                },
+              ]}
           />
           <View style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}>
           <Svg
@@ -5702,13 +5712,12 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  detailThumbCenterFrame: {
+  detailThumbCenterLine: {
     position: 'absolute',
     zIndex: 10,
     elevation: 10,
-    borderRadius: 6,
-    borderWidth: 3,
-    borderColor: '#C6F35E',
+    height: 2,
+    backgroundColor: '#ffffff',
   },
   albumGridScroll: {
     position: 'absolute',
