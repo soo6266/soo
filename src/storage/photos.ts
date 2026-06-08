@@ -68,13 +68,47 @@ function mapPhotoRecordRow(row: PhotoRecordRow): PhotoRecord {
   };
 }
 
-export function createPhotoFileName(boardKey: BoardKey, createdAt = new Date()) {
-  const timestamp = createdAt
-    .toISOString()
-    .replace(/[-:.TZ]/g, '')
-    .slice(0, 14);
+function sanitizePhotoFileNamePart(value: string | null | undefined, fallback: string) {
+  const normalized = (value || fallback)
+    .trim()
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, '');
 
-  return `${boardKey}_${timestamp}.jpg`;
+  return normalized || fallback;
+}
+
+function getPhotoDateLabel(createdAt: Date) {
+  const year = String(createdAt.getFullYear()).slice(2);
+  const month = String(createdAt.getMonth() + 1).padStart(2, '0');
+  const day = String(createdAt.getDate()).padStart(2, '0');
+
+  return `${year}${month}${day}`;
+}
+
+export async function createPhotoFileName(
+  boardName: string,
+  siteName: string | null | undefined,
+  createdAt = new Date(),
+) {
+  const database = await getAppDatabaseAsync();
+  const dateLabel = getPhotoDateLabel(createdAt);
+  const rows = await database.getAllAsync<{ file_name: string }>(
+    `SELECT file_name
+     FROM photos
+     WHERE file_name LIKE ?
+     ORDER BY file_name DESC`,
+    `modoo_${dateLabel}_%`,
+  );
+  const latestSequence = rows.reduce((maxSequence, row) => {
+    const match = row.file_name.match(/^modoo_\d{6}_(\d{5})_/);
+    const sequence = match ? Number(match[1]) : 0;
+    return Number.isFinite(sequence) ? Math.max(maxSequence, sequence) : maxSequence;
+  }, 0);
+  const nextSequence = String(latestSequence + 1).padStart(5, '0');
+  const safeBoardName = sanitizePhotoFileNamePart(boardName, '공종명');
+  const safeSiteName = sanitizePhotoFileNamePart(siteName, '현장명');
+
+  return `modoo_${dateLabel}_${nextSequence}_${safeBoardName}_${safeSiteName}.jpg`;
 }
 
 export async function savePhotoRecord(photo: NewPhotoRecord) {

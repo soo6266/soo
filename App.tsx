@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Image,
+  Animated,
+  BackHandler,
+  Image as RNImage,
+  type ImageSourcePropType,
   Keyboard,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -12,9 +16,20 @@ import {
   View,
 } from 'react-native';
 import { CameraView } from 'expo-camera';
+import { Image as ExpoImage } from 'expo-image';
+import { WebView } from 'react-native-webview';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Reanimated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { runOnJS } from 'react-native-worklets';
 import Svg, {
   Defs,
   G,
@@ -30,6 +45,14 @@ import Svg, {
 
 const loadingLogo = require('./assets/loading-logo.png');
 const changeIcon = require('./assets/change-icon.png');
+const albumTestImages = [
+  require('./assets/album-test-0.png'),
+  require('./assets/album-test-1.png'),
+  require('./assets/album-test-2.png'),
+  require('./assets/album-test-3.png'),
+  require('./assets/album-test-4.png'),
+  require('./assets/album-test-5.png'),
+];
 
 import {
   dxfLines as qualityLines,
@@ -149,10 +172,26 @@ const SYMBOL_ACTION_BUTTONS = [
 ];
 const RECENT_IMAGE_AREA_TOP = DOCUMENT_TABLE_BOTTOM_Y + 90;
 const RECENT_IMAGE_AREA_HEIGHT = 270;
+const DOCUMENT_SWIPE_COMMIT_RATIO = 0.18;
+const DOCUMENT_SWIPE_FLING_VELOCITY_DP_PER_SECOND = 550;
+const DOCUMENT_SWIPE_EDGE_RESISTANCE = 0.35;
+const DOCUMENT_SWIPE_SPRING_TENSION = 100;
+const DOCUMENT_SWIPE_SPRING_FRICTION = 15;
+const DOCUMENT_SWIPE_VERTICAL_LIMIT = 80;
+const DOCUMENT_SWIPE_SCREENS: DocumentScreenKey[] = [
+  'quality',
+  'foundationRebar',
+  'foundationSlabRebar',
+  'wallRebar',
+  'columnRebar',
+  'beamRebar',
+];
 const SHARE_BUTTON_WIDTH = 90;
 const SHARE_BUTTON_HEIGHT = 25;
 const SHARE_BUTTON_X = BOARD_WIDTH - 20 - SHARE_BUTTON_WIDTH;
 const SHARE_BUTTON_Y = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT - 20 - SHARE_BUTTON_HEIGHT;
+const SHARE_BUTTON_LABEL = '공유하기';
+const BOARD_TYPE_HINT_LABEL = '공종칸을 선택하면 보드판 종류를 선택할수 있습니다.';
 const BOARD_TYPE_HINT_Y = (PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT + RECENT_IMAGE_AREA_TOP) / 2;
 const FOOTER_ACTION_BUTTON_TOP = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT + 10;
 const FOOTER_ACTION_BUTTONS = [
@@ -294,6 +333,24 @@ type TableCellText = {
   anchor: 'start' | 'middle' | 'end';
 };
 
+type AlbumDisplayPhoto = {
+  key: string;
+  slotName: string;
+  source: ImageSourcePropType;
+  photoRecord: PhotoRecord | null;
+  createdAt: string;
+  isFixed: boolean;
+};
+type ScreenRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+type HeroTransitionState = {
+  photo: AlbumDisplayPhoto;
+};
+
 type DxfLine = typeof qualityLines[number];
 
 type DocumentInputFieldTarget = {
@@ -431,6 +488,12 @@ const BOARD_SELECT_SCREEN_KEYS: DocumentScreenKey[] = [
   'beamRebar',
 ];
 const BOARD_SELECT_HOME_DIVIDER_Y = FOOTER_ACTION_BUTTON_TOP - 10;
+const NOTICE_WEBVIEW_URL = 'https://sites.google.com/view/modoo-akon';
+const NOTICE_TITLE_LABEL = '개인정보보호 및 앱권한 등 안내사항';
+const NOTICE_HOME_BUTTON_LABEL = '홈으로';
+const NOTICE_WEBVIEW_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM;
+const NOTICE_WEBVIEW_BOTTOM = BOARD_SELECT_HOME_DIVIDER_Y;
+const NOTICE_WEBVIEW_ERROR_MESSAGE = '안내사항을 불러오지 못했습니다. 인터넷연결을 확인해 주세요';
 const SITE_SELECT_FILTER_BUTTON = {
   x: 20,
   y: BOARD_SELECT_TITLE_AREA_BOTTOM + 10,
@@ -441,7 +504,8 @@ const RECENT_RECORD_CAPSULE_X = 10;
 const RECENT_RECORD_CAPSULE_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM + 20;
 const RECENT_RECORD_CAPSULE_HEIGHT = 30;
 const RECENT_RECORD_CAPSULE_MIN_WIDTH = 100;
-const RECENT_RECORD_CAPSULE_PADDING_X = 10;
+const RECENT_RECORD_CAPSULE_PADDING_X = 5;
+const RECENT_RECORD_CAPSULE_TEXT_WIDTH_FACTOR = 12;
 const RECENT_RECORD_CAPSULE_GAP = 10;
 const RECENT_RECORD_CAPSULE_ROW_GAP = 10;
 const RECENT_RECORD_CAPSULE_MAX_WIDTH = BOARD_WIDTH - RECENT_RECORD_CAPSULE_X * 2;
@@ -457,6 +521,12 @@ const ALBUM_SITE_SELECT_CAPSULE = {
   width: 80,
   height: 30,
 };
+const ALBUM_GRID_MARGIN = 4;
+const ALBUM_GRID_GAP = 2;
+const ALBUM_GRID_COLUMNS = 3;
+const ALBUM_GRID_TOP = ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height + 20;
+const ALBUM_GRID_BOTTOM = BOARD_SELECT_HOME_DIVIDER_Y;
+const ALBUM_GRID_ITEM_SIZE = (BOARD_WIDTH - ALBUM_GRID_MARGIN * 2 - ALBUM_GRID_GAP * (ALBUM_GRID_COLUMNS - 1)) / ALBUM_GRID_COLUMNS;
 
 const PHOTO_BUTTON = {
   x: (BOARD_WIDTH - 70) / 2,
@@ -468,6 +538,10 @@ const PHOTO_BUTTON = {
 const DETAIL_SWIPE_AREA_TOP = CAMERA_AREA.y + CAMERA_AREA.height + 30;
 const DETAIL_SWIPE_AREA_HEIGHT = 40;
 const DETAIL_SWIPE_AREA_BOTTOM = DETAIL_SWIPE_AREA_TOP + DETAIL_SWIPE_AREA_HEIGHT;
+const DETAIL_THUMB_STRIP_GAP = 6;
+const DETAIL_THUMB_WIDTH = 58;
+const DETAIL_THUMB_HEIGHT = 44;
+const DETAIL_THUMB_STRIP_HEIGHT = 62;
 
 const HOME_BUTTON = {
   x: (BOARD_WIDTH - 90) / 2,
@@ -663,6 +737,16 @@ function documentTableY(y: number, screenKey: DocumentScreenKey) {
       ? compactRebarTableY(y)
       : y
   );
+}
+
+function documentInputTargetY(y: number, screenKey: DocumentScreenKey) {
+  return screenKey === 'wallRebar' || screenKey === 'columnRebar' || screenKey === 'beamRebar'
+    ? documentY(y)
+    : documentTableY(y, screenKey);
+}
+
+function rebarDetailY(y: number) {
+  return documentY(y);
 }
 
 function documentPointY(y: number, layer: string, screenKey: DocumentScreenKey = 'quality') {
@@ -955,7 +1039,7 @@ function getRecentRecordDisplayLabel(record: RecentRecord, fieldKey: BoardFieldK
 }
 
 function estimateRecentRecordCapsuleWidth(label: string) {
-  const estimatedTextWidth = label.length * 9;
+  const estimatedTextWidth = label.length * RECENT_RECORD_CAPSULE_TEXT_WIDTH_FACTOR;
 
   return Math.min(
     RECENT_RECORD_CAPSULE_MAX_WIDTH,
@@ -964,6 +1048,71 @@ function estimateRecentRecordCapsuleWidth(label: string) {
       estimatedTextWidth + RECENT_RECORD_CAPSULE_PADDING_X * 2,
     ),
   );
+}
+
+function getRecentRecordCapsuleFontSize(label: string, width: number) {
+  const usableWidth = Math.max(width - RECENT_RECORD_CAPSULE_PADDING_X * 2, 1);
+  const estimatedTextWidth = label.length * RECENT_RECORD_CAPSULE_TEXT_WIDTH_FACTOR;
+
+  if (estimatedTextWidth <= usableWidth) {
+    return 14;
+  }
+
+  return Math.max(10, Math.floor((14 * usableWidth) / estimatedTextWidth));
+}
+
+function isModooPhotoFileName(fileName: string) {
+  return /^modoo_\d{6}_\d{5}_.+_.+\.(jpe?g|png)$/i.test(fileName);
+}
+
+function getAlbumDisplayPhotos(records: PhotoRecord[]): AlbumDisplayPhoto[] {
+  const savedPhotos = records
+    .filter((photo) => isModooPhotoFileName(photo.fileName))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .map((photo) => ({
+      key: `saved-${photo.id}`,
+      slotName: '촬영사진',
+      source: { uri: photo.fileUri },
+      photoRecord: photo,
+      createdAt: photo.createdAt,
+      isFixed: false,
+    }));
+  const fixedPhotos = albumTestImages.map((source, index) => ({
+    key: `fixed-${index + 1}`,
+    slotName: `고정${index + 1}`,
+    source,
+    photoRecord: null,
+    createdAt: `9999-12-31T23:59:${String(59 - index).padStart(2, '0')}.000Z`,
+    isFixed: true,
+  }));
+
+  return [...fixedPhotos, ...savedPhotos];
+}
+function getImageAspectRatio(source: ImageSourcePropType) {
+  const resolvedSource = RNImage.resolveAssetSource(source);
+
+  if (resolvedSource?.width && resolvedSource.height) {
+    return resolvedSource.width / resolvedSource.height;
+  }
+
+  return 4 / 3;
+}
+function getContainRectForSource(source: ImageSourcePropType, containerWidth: number, containerHeight: number): ScreenRect {
+  const aspectRatio = getImageAspectRatio(source);
+  let imageWidth = containerWidth;
+  let imageHeight = imageWidth / aspectRatio;
+
+  if (imageHeight > containerHeight) {
+    imageHeight = containerHeight;
+    imageWidth = imageHeight * aspectRatio;
+  }
+
+  return {
+    x: (containerWidth - imageWidth) / 2,
+    y: (containerHeight - imageHeight) / 2,
+    width: imageWidth,
+    height: imageHeight,
+  };
 }
 
 function layoutRecentRecordCapsules(records: RecentRecord[], fieldKey: BoardFieldKey | null) {
@@ -1469,6 +1618,54 @@ function getTableTextSize(text: TableText) {
   return 16;
 }
 
+function renderScaledTableText({
+  keyPrefix,
+  text,
+  screenKey,
+  values,
+  x,
+  y,
+  scaleValue,
+}: {
+  keyPrefix: string;
+  text: TableCellText;
+  screenKey: DocumentScreenKey;
+  values: BoardDraftValues | undefined;
+  x: number;
+  y: number;
+  scaleValue: number;
+}) {
+  const displayLabel = getDisplayTableLabel(text, screenKey, values);
+
+  return (
+    <SvgText
+      key={`${keyPrefix}-${text.key}`}
+      x={x}
+      y={y}
+      fill={getTextFill(displayLabel)}
+      fontSize={text.fontSize * scaleValue}
+      fontWeight="700"
+      textAnchor={text.anchor}
+      alignmentBaseline="central">
+      {Array.isArray(displayLabel)
+        ? displayLabel.map((line, lineIndex) => (
+            <TSpan key={`${keyPrefix}-${text.key}-${lineIndex}`} x={x} dy={lineIndex === 0 ? -6 * scaleValue : 12 * scaleValue}>
+              {line}
+            </TSpan>
+          ))
+        : displayLabel}
+    </SvgText>
+  );
+}
+
+function qualityPhotoTableTextX(x: number) {
+  return moveTableX(x);
+}
+
+function qualityPhotoTableTextY(y: number) {
+  return moveTableY(y - DOCUMENT_Y_OFFSET);
+}
+
 function foundationRebarPhotoTableX(x: number) {
   return FOUNDATION_REBAR_PHOTO_TABLE_LEFT
     + (x - FOUNDATION_REBAR_PHOTO_TABLE_SOURCE_LEFT) * FOUNDATION_REBAR_PHOTO_TABLE_SCALE;
@@ -1509,7 +1706,7 @@ function WorkTypeChangeIcon({ screenKey }: { screenKey: DocumentScreenKey }) {
   );
 }
 
-function FoundationRebarPhotoDocumentTable() {
+function FoundationRebarPhotoDocumentTable({ values }: { values: BoardDraftValues | undefined }) {
   const photoTablePolylines = foundationRebarPolylines.filter((polyline) => (
     polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
   ));
@@ -1518,6 +1715,13 @@ function FoundationRebarPhotoDocumentTable() {
 
   return (
     <G>
+      <Rect
+        x={foundationRebarPhotoTableX(DOCUMENT_TABLE.x)}
+        y={foundationRebarPhotoTableY(documentTableY(DOCUMENT_TABLE.y, 'foundationRebar'))}
+        width={DOCUMENT_TABLE.width * FOUNDATION_REBAR_PHOTO_TABLE_SCALE}
+        height={DOCUMENT_TABLE.height * FOUNDATION_REBAR_PHOTO_TABLE_SCALE}
+        fill="#ffffff"
+      />
       {photoTablePolylines.map((polyline, index) => (
         <Polygon
           key={`foundation-rebar-photo-polyline-${index}`}
@@ -1542,19 +1746,15 @@ function FoundationRebarPhotoDocumentTable() {
         />
       ))}
 
-      {photoTableTexts.map((text) => (
-        <SvgText
-          key={`foundation-rebar-photo-text-${text.key}`}
-          x={foundationRebarPhotoTableX(text.x)}
-          y={foundationRebarPhotoTableY(text.y)}
-          fill={getTextFill(text.label)}
-          fontSize={text.fontSize * FOUNDATION_REBAR_PHOTO_TABLE_SCALE}
-          fontWeight="700"
-          textAnchor={text.anchor}
-          alignmentBaseline="central">
-          {text.label}
-        </SvgText>
-      ))}
+      {photoTableTexts.map((text) => renderScaledTableText({
+        keyPrefix: 'foundation-rebar-photo-text',
+        text,
+        screenKey: 'foundationRebar',
+        values,
+        x: foundationRebarPhotoTableX(text.x),
+        y: foundationRebarPhotoTableY(text.y),
+        scaleValue: FOUNDATION_REBAR_PHOTO_TABLE_SCALE,
+      }))}
     </G>
   );
 }
@@ -1573,7 +1773,7 @@ function foundationSlabRebarPhotoTableDocumentY(y: number) {
   return foundationSlabRebarPhotoTableY(documentTableY(y, 'foundationSlabRebar'));
 }
 
-function FoundationSlabRebarPhotoDocumentTable() {
+function FoundationSlabRebarPhotoDocumentTable({ values }: { values: BoardDraftValues | undefined }) {
   const photoTablePolylines = foundationSlabRebarPolylines.filter((polyline) => (
     polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
   ));
@@ -1582,6 +1782,13 @@ function FoundationSlabRebarPhotoDocumentTable() {
 
   return (
     <G>
+      <Rect
+        x={foundationSlabRebarPhotoTableX(DOCUMENT_TABLE.x)}
+        y={foundationSlabRebarPhotoTableY(documentTableY(DOCUMENT_TABLE.y, 'foundationSlabRebar'))}
+        width={DOCUMENT_TABLE.width * FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE}
+        height={DOCUMENT_TABLE.height * FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE}
+        fill="#ffffff"
+      />
       {photoTablePolylines.map((polyline, index) => (
         <Polygon
           key={`foundation-slab-rebar-photo-polyline-${index}`}
@@ -1606,19 +1813,15 @@ function FoundationSlabRebarPhotoDocumentTable() {
         />
       ))}
 
-      {photoTableTexts.map((text) => (
-        <SvgText
-          key={`foundation-slab-rebar-photo-text-${text.key}`}
-          x={foundationSlabRebarPhotoTableX(text.x)}
-          y={foundationSlabRebarPhotoTableY(text.y)}
-          fill={getTextFill(text.label)}
-          fontSize={text.fontSize * FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE}
-          fontWeight="700"
-          textAnchor={text.anchor}
-          alignmentBaseline="central">
-          {text.label}
-        </SvgText>
-      ))}
+      {photoTableTexts.map((text) => renderScaledTableText({
+        keyPrefix: 'foundation-slab-rebar-photo-text',
+        text,
+        screenKey: 'foundationSlabRebar',
+        values,
+        x: foundationSlabRebarPhotoTableX(text.x),
+        y: foundationSlabRebarPhotoTableY(text.y),
+        scaleValue: FOUNDATION_SLAB_REBAR_PHOTO_TABLE_SCALE,
+      }))}
     </G>
   );
 }
@@ -1637,7 +1840,7 @@ function wallRebarPhotoTableDocumentY(y: number) {
   return wallRebarPhotoTableY(documentTableY(y, 'wallRebar'));
 }
 
-function WallRebarPhotoDocumentTable() {
+function WallRebarPhotoDocumentTable({ values }: { values: BoardDraftValues | undefined }) {
   const photoTablePolylines = wallRebarPolylines.filter((polyline) => (
     polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
   ));
@@ -1648,6 +1851,13 @@ function WallRebarPhotoDocumentTable() {
 
   return (
     <G>
+      <Rect
+        x={wallRebarPhotoTableX(DOCUMENT_TABLE.x)}
+        y={wallRebarPhotoTableY(documentTableY(DOCUMENT_TABLE.y, 'wallRebar'))}
+        width={DOCUMENT_TABLE.width * WALL_REBAR_PHOTO_TABLE_SCALE}
+        height={DOCUMENT_TABLE.height * WALL_REBAR_PHOTO_TABLE_SCALE}
+        fill="#ffffff"
+      />
       {photoTablePolylines.map((polyline, index) => (
         <Polygon
           key={`wall-rebar-photo-polyline-${index}`}
@@ -1691,19 +1901,15 @@ function WallRebarPhotoDocumentTable() {
         strokeWidth={1}
       />
 
-      {photoTableTexts.map((text) => (
-        <SvgText
-          key={`wall-rebar-photo-text-${text.key}`}
-          x={wallRebarPhotoTableX(text.x)}
-          y={wallRebarPhotoTableY(text.y)}
-          fill={getTextFill(text.label)}
-          fontSize={text.fontSize * WALL_REBAR_PHOTO_TABLE_SCALE}
-          fontWeight="700"
-          textAnchor={text.anchor}
-          alignmentBaseline="central">
-          {text.label}
-        </SvgText>
-      ))}
+      {photoTableTexts.map((text) => renderScaledTableText({
+        keyPrefix: 'wall-rebar-photo-text',
+        text,
+        screenKey: 'wallRebar',
+        values,
+        x: wallRebarPhotoTableX(text.x),
+        y: wallRebarPhotoTableY(text.y),
+        scaleValue: WALL_REBAR_PHOTO_TABLE_SCALE,
+      }))}
     </G>
   );
 }
@@ -1722,7 +1928,7 @@ function columnRebarPhotoTableDocumentY(y: number) {
   return columnRebarPhotoTableY(documentTableY(y, 'columnRebar'));
 }
 
-function ColumnRebarPhotoDocumentTable() {
+function ColumnRebarPhotoDocumentTable({ values }: { values: BoardDraftValues | undefined }) {
   const photoTablePolylines = columnRebarPolylines.filter((polyline) => (
     polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
   ));
@@ -1737,6 +1943,13 @@ function ColumnRebarPhotoDocumentTable() {
 
   return (
     <G>
+      <Rect
+        x={columnRebarPhotoTableX(DOCUMENT_TABLE.x)}
+        y={columnRebarPhotoTableY(documentTableY(DOCUMENT_TABLE.y, 'columnRebar'))}
+        width={DOCUMENT_TABLE.width * COLUMN_REBAR_PHOTO_TABLE_SCALE}
+        height={DOCUMENT_TABLE.height * COLUMN_REBAR_PHOTO_TABLE_SCALE}
+        fill="#ffffff"
+      />
       {photoTablePolylines.map((polyline, index) => (
         <Polygon
           key={`column-rebar-photo-polyline-${index}`}
@@ -1796,19 +2009,15 @@ function ColumnRebarPhotoDocumentTable() {
         strokeWidth={1}
       />
 
-      {photoTableTexts.map((text) => (
-        <SvgText
-          key={`column-rebar-photo-text-${text.key}`}
-          x={columnRebarPhotoTableX(text.x)}
-          y={columnRebarPhotoTableY(text.y)}
-          fill={getTextFill(text.label)}
-          fontSize={text.fontSize * COLUMN_REBAR_PHOTO_TABLE_SCALE}
-          fontWeight="700"
-          textAnchor={text.anchor}
-          alignmentBaseline="central">
-          {text.label}
-        </SvgText>
-      ))}
+      {photoTableTexts.map((text) => renderScaledTableText({
+        keyPrefix: 'column-rebar-photo-text',
+        text,
+        screenKey: 'columnRebar',
+        values,
+        x: columnRebarPhotoTableX(text.x),
+        y: columnRebarPhotoTableY(text.y),
+        scaleValue: COLUMN_REBAR_PHOTO_TABLE_SCALE,
+      }))}
     </G>
   );
 }
@@ -1827,7 +2036,7 @@ function beamRebarPhotoTableDocumentY(y: number) {
   return beamRebarPhotoTableY(documentTableY(y, 'beamRebar'));
 }
 
-function BeamRebarPhotoDocumentTable() {
+function BeamRebarPhotoDocumentTable({ values }: { values: BoardDraftValues | undefined }) {
   const photoTablePolylines = beamRebarPolylines.filter((polyline) => (
     polyline.layer === '6' && !isWorkTypeTrianglePolyline(polyline)
   ));
@@ -1842,6 +2051,13 @@ function BeamRebarPhotoDocumentTable() {
 
   return (
     <G>
+      <Rect
+        x={beamRebarPhotoTableX(DOCUMENT_TABLE.x)}
+        y={beamRebarPhotoTableY(documentTableY(DOCUMENT_TABLE.y, 'beamRebar'))}
+        width={DOCUMENT_TABLE.width * BEAM_REBAR_PHOTO_TABLE_SCALE}
+        height={DOCUMENT_TABLE.height * BEAM_REBAR_PHOTO_TABLE_SCALE}
+        fill="#ffffff"
+      />
       {photoTablePolylines.map((polyline, index) => (
         <Polygon
           key={`beam-rebar-photo-polyline-${index}`}
@@ -1901,19 +2117,15 @@ function BeamRebarPhotoDocumentTable() {
         strokeWidth={1}
       />
 
-      {photoTableTexts.map((text) => (
-        <SvgText
-          key={`beam-rebar-photo-text-${text.key}`}
-          x={beamRebarPhotoTableX(text.x)}
-          y={beamRebarPhotoTableY(text.y)}
-          fill={getTextFill(text.label)}
-          fontSize={text.fontSize * BEAM_REBAR_PHOTO_TABLE_SCALE}
-          fontWeight="700"
-          textAnchor={text.anchor}
-          alignmentBaseline="central">
-          {text.label}
-        </SvgText>
-      ))}
+      {photoTableTexts.map((text) => renderScaledTableText({
+        keyPrefix: 'beam-rebar-photo-text',
+        text,
+        screenKey: 'beamRebar',
+        values,
+        x: beamRebarPhotoTableX(text.x),
+        y: beamRebarPhotoTableY(text.y),
+        scaleValue: BEAM_REBAR_PHOTO_TABLE_SCALE,
+      }))}
     </G>
   );
 }
@@ -1939,10 +2151,43 @@ export default function App() {
   const [siteNames, setSiteNames] = useState<string[]>([]);
   const [selectedSiteName, setSelectedSiteName] = useState<string | null>(null);
   const [albumPhotoRecords, setAlbumPhotoRecords] = useState<PhotoRecord[]>([]);
+  const [albumSelectionMode, setAlbumSelectionMode] = useState(false);
+  const [selectedAlbumPhotoIds, setSelectedAlbumPhotoIds] = useState<number[]>([]);
+  const [selectedAlbumDisplayPhoto, setSelectedAlbumDisplayPhoto] = useState<AlbumDisplayPhoto | null>(null);
   const [selectedPhotoRecord, setSelectedPhotoRecord] = useState<PhotoRecord | null>(null);
+  const [hiddenAlbumPhotoKey, setHiddenAlbumPhotoKey] = useState<string | null>(null);
+  const [heroTransition, setHeroTransition] = useState<HeroTransitionState | null>(null);
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
+  const [documentSwipePreviewScreen, setDocumentSwipePreviewScreen] = useState<DocumentScreenKey | null>(null);
+  const [documentSwipePreviewDirection, setDocumentSwipePreviewDirection] = useState<'previous' | 'next' | null>(null);
+  const [noticeWebViewErrorShown, setNoticeWebViewErrorShown] = useState(false);
+  const [noticeWebViewLoaded, setNoticeWebViewLoaded] = useState(false);
+  const [noticeWebViewFailed, setNoticeWebViewFailed] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const cameraRef = useRef<CameraView>(null);
+  const albumThumbRefs = useRef<Record<string, View | null>>({});
+  const albumGridScrollRef = useRef<ScrollView>(null);
+  const detailThumbStripRef = useRef<ScrollView>(null);
+  const albumScrollOffsetY = useRef(0);
+  const detailThumbCurrentKey = useRef<string | null>(null);
+  const isDetailThumbAutoScrolling = useRef(false);
+  const suppressNextDetailThumbAutoCenter = useRef(false);
+  const detailThumbAutoScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const documentSwipeStart = useRef<{ x: number; y: number; time: number } | null>(null);
+  const documentSlideX = useRef(new Animated.Value(0)).current;
+  const heroX = useSharedValue(0);
+  const heroY = useSharedValue(0);
+  const heroWidth = useSharedValue(0);
+  const heroHeight = useSharedValue(0);
+  const heroRadius = useSharedValue(12);
+  const heroBackgroundOpacity = useSharedValue(0);
+  const detailUiOpacity = useSharedValue(0);
+  const detailScale = useSharedValue(1);
+  const detailBaseScale = useSharedValue(1);
+  const detailTranslateX = useSharedValue(0);
+  const detailTranslateY = useSharedValue(0);
+  const detailBaseTranslateX = useSharedValue(0);
+  const detailBaseTranslateY = useSharedValue(0);
   const { width, height } = useWindowDimensions();
 
   useEffect(() => {
@@ -2000,6 +2245,185 @@ export default function App() {
     width: pressableWidth * scaleValue,
     height: pressableHeight * scaleValue,
   });
+  const heroBackgroundAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: heroBackgroundOpacity.value,
+  }));
+  const heroImageAnimatedStyle = useAnimatedStyle(() => ({
+    left: heroX.value,
+    top: heroY.value,
+    width: heroWidth.value,
+    height: heroHeight.value,
+    borderRadius: heroRadius.value,
+  }));
+  const detailUiAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: detailUiOpacity.value,
+  }));
+  const detailImageGestureAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: detailTranslateX.value },
+      { translateY: detailTranslateY.value },
+      { scale: detailScale.value },
+    ],
+  }));
+  function showAdjacentDetailPhoto(direction: 'previous' | 'next') {
+    if (!selectedAlbumDisplayPhoto) {
+      return;
+    }
+
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const currentIndex = albumDisplayPhotos.findIndex((photo) => photo.key === selectedAlbumDisplayPhoto.key);
+    const nextIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
+    const nextPhoto = albumDisplayPhotos[nextIndex];
+
+    if (!nextPhoto) {
+      detailTranslateX.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+      return;
+    }
+
+    showDetailPhoto(nextPhoto);
+  }
+  function centerDetailThumbAtIndex(index: number, animated = true, dragOffset = 0) {
+    const itemWidth = DETAIL_THUMB_WIDTH + DETAIL_THUMB_STRIP_GAP;
+    const targetX = Math.max(0, index * itemWidth - dragOffset);
+
+    if (animated || dragOffset !== 0) {
+      isDetailThumbAutoScrolling.current = true;
+      if (detailThumbAutoScrollTimer.current) {
+        clearTimeout(detailThumbAutoScrollTimer.current);
+      }
+      detailThumbAutoScrollTimer.current = setTimeout(() => {
+        isDetailThumbAutoScrolling.current = false;
+      }, animated ? 350 : 80);
+    }
+
+    detailThumbStripRef.current?.scrollTo({ x: targetX, y: 0, animated });
+  }
+  function getSelectedDetailPhotoIndex() {
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const selectedKey = detailThumbCurrentKey.current ?? selectedAlbumDisplayPhoto?.key;
+
+    return albumDisplayPhotos.findIndex((photo) => photo.key === selectedKey);
+  }
+  function syncDetailThumbStripDrag(translationX: number) {
+    const selectedIndex = getSelectedDetailPhotoIndex();
+
+    if (selectedIndex < 0) {
+      return;
+    }
+
+    centerDetailThumbAtIndex(selectedIndex, false, translationX);
+  }
+  function showDetailPhoto(photo: AlbumDisplayPhoto, shouldCenterThumb = true) {
+    detailThumbCurrentKey.current = photo.key;
+    suppressNextDetailThumbAutoCenter.current = !shouldCenterThumb;
+    setSelectedAlbumDisplayPhoto(photo);
+    setSelectedPhotoRecord(photo.photoRecord);
+    detailScale.value = 1;
+    detailBaseScale.value = 1;
+    detailTranslateX.value = 0;
+    detailTranslateY.value = 0;
+    detailBaseTranslateX.value = 0;
+    detailBaseTranslateY.value = 0;
+  }
+  function showDetailPhotoByIndex(index: number, shouldCenterThumb = true) {
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const nextPhoto = albumDisplayPhotos[index];
+
+    if (!nextPhoto || detailThumbCurrentKey.current === nextPhoto.key) {
+      return;
+    }
+
+    showDetailPhoto(nextPhoto, shouldCenterThumb);
+  }
+  function updateDetailPhotoFromThumbScroll(offsetX: number) {
+    if (isDetailThumbAutoScrolling.current) {
+      return;
+    }
+
+    const itemWidth = DETAIL_THUMB_WIDTH + DETAIL_THUMB_STRIP_GAP;
+    const nextIndex = Math.max(0, Math.round(offsetX / itemWidth));
+    showDetailPhotoByIndex(nextIndex, false);
+  }
+  function snapDetailThumbStrip(offsetX: number) {
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+
+    if (albumDisplayPhotos.length === 0) {
+      return;
+    }
+
+    const itemWidth = DETAIL_THUMB_WIDTH + DETAIL_THUMB_STRIP_GAP;
+    const nextIndex = Math.min(
+      albumDisplayPhotos.length - 1,
+      Math.max(0, Math.round(offsetX / itemWidth)),
+    );
+
+    showDetailPhotoByIndex(nextIndex, false);
+    centerDetailThumbAtIndex(nextIndex, true);
+  }
+  const detailPinchGesture = Gesture.Pinch()
+    .onBegin(() => {
+      detailBaseScale.value = detailScale.value;
+    })
+    .onUpdate((event) => {
+      detailScale.value = Math.min(Math.max(detailBaseScale.value * event.scale, 1), 4);
+    })
+    .onEnd(() => {
+      if (detailScale.value < 1.02) {
+        detailScale.value = withSpring(1, { stiffness: 100, damping: 15, overshootClamping: true });
+        detailTranslateX.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+        detailTranslateY.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+      }
+      detailBaseScale.value = detailScale.value;
+    });
+  const detailPanGesture = Gesture.Pan()
+    .onBegin(() => {
+      detailBaseTranslateX.value = detailTranslateX.value;
+      detailBaseTranslateY.value = detailTranslateY.value;
+    })
+    .onUpdate((event) => {
+      if (detailScale.value <= 1.01) {
+        detailTranslateX.value = event.translationX;
+        runOnJS(syncDetailThumbStripDrag)(event.translationX);
+        return;
+      }
+
+      detailTranslateX.value = detailBaseTranslateX.value + event.translationX;
+      detailTranslateY.value = detailBaseTranslateY.value + event.translationY;
+    })
+    .onEnd((event) => {
+      if (detailScale.value <= 1.01) {
+        const shouldMove =
+          Math.abs(detailTranslateX.value - detailBaseTranslateX.value) > width * 0.18
+          || Math.abs(event.velocityX) > 550;
+        const direction = (Math.abs(event.velocityX) > 550 ? event.velocityX : detailTranslateX.value - detailBaseTranslateX.value) < 0
+          ? 'next'
+          : 'previous';
+        detailTranslateX.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+        detailTranslateY.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+
+        if (shouldMove) {
+          runOnJS(showAdjacentDetailPhoto)(direction);
+        } else {
+          runOnJS(syncDetailThumbStripDrag)(0);
+        }
+        return;
+      }
+
+      detailBaseTranslateX.value = detailTranslateX.value;
+      detailBaseTranslateY.value = detailTranslateY.value;
+    });
+  const detailDoubleTapGesture = Gesture.Tap()
+    .numberOfTaps(2)
+    .onEnd(() => {
+      const shouldZoomIn = detailScale.value < 1.5;
+      detailScale.value = withSpring(shouldZoomIn ? 2 : 1, { stiffness: 100, damping: 15, overshootClamping: true });
+      detailTranslateX.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+      detailTranslateY.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+      detailBaseScale.value = shouldZoomIn ? 2 : 1;
+      detailBaseTranslateX.value = 0;
+      detailBaseTranslateY.value = 0;
+    });
+  const detailImageGesture = Gesture.Simultaneous(detailPinchGesture, detailPanGesture, detailDoubleTapGesture);
   const activeDocumentScreen = isDocumentScreenKey(activeScreen) ? activeScreen : undefined;
   const documentScreen = activeDocumentScreen ? DOCUMENT_SCREENS[activeDocumentScreen] : undefined;
   const documentLines = activeDocumentScreen && documentScreen
@@ -2111,6 +2535,8 @@ export default function App() {
 
   useEffect(() => {
     if (activeScreen !== 'album') {
+      setAlbumSelectionMode(false);
+      setSelectedAlbumPhotoIds([]);
       return undefined;
     }
 
@@ -2142,6 +2568,65 @@ export default function App() {
       });
   }, [activeScreen]);
 
+  useEffect(() => {
+    if (activeScreen !== 'notice') {
+      setNoticeWebViewErrorShown(false);
+      setNoticeWebViewLoaded(false);
+      setNoticeWebViewFailed(false);
+      return undefined;
+    }
+
+    const backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      goHome();
+      return true;
+    });
+
+    return () => {
+      backSubscription.remove();
+    };
+  }, [activeScreen]);
+
+  useEffect(() => {
+    if (activeScreen !== 'detailView') {
+      return undefined;
+    }
+
+    const backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeDetailView();
+      return true;
+    });
+
+    return () => {
+      backSubscription.remove();
+    };
+  }, [activeScreen, selectedAlbumDisplayPhoto]);
+
+  useEffect(() => {
+    if (activeScreen !== 'detailView' || !selectedAlbumDisplayPhoto) {
+      return;
+    }
+
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const selectedIndex = albumDisplayPhotos.findIndex((photo) => photo.key === selectedAlbumDisplayPhoto.key);
+
+    if (selectedIndex < 0) {
+      return;
+    }
+
+    detailThumbCurrentKey.current = selectedAlbumDisplayPhoto.key;
+
+    if (suppressNextDetailThumbAutoCenter.current) {
+      suppressNextDetailThumbAutoCenter.current = false;
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      centerDetailThumbAtIndex(selectedIndex, true);
+    }, 50);
+
+    return () => clearTimeout(timer);
+  }, [activeScreen, selectedAlbumDisplayPhoto, albumPhotoRecords, width]);
+
 
   const goHome = () => {
     saveSelectedInputValue(inputValue, false);
@@ -2161,6 +2646,114 @@ export default function App() {
     Keyboard.dismiss();
     setLastDocumentScreen(screenKey);
     setActiveScreen(PHOTO_SCREEN_BY_DOCUMENT[screenKey]);
+  };
+  const getAdjacentDocumentScreen = (screenKey: DocumentScreenKey, direction: 'previous' | 'next') => {
+    const currentIndex = DOCUMENT_SWIPE_SCREENS.indexOf(screenKey);
+    const nextIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
+    return DOCUMENT_SWIPE_SCREENS[nextIndex];
+  };
+  const resetDocumentSwipe = () => {
+    documentSwipeStart.current = null;
+    documentSlideX.setValue(0);
+    setDocumentSwipePreviewScreen(null);
+    setDocumentSwipePreviewDirection(null);
+  };
+  const runDocumentSwipeSpring = (toValue: number, velocity: number, onComplete: () => void) => {
+    Animated.spring(documentSlideX, {
+      toValue,
+      velocity,
+      tension: DOCUMENT_SWIPE_SPRING_TENSION,
+      friction: DOCUMENT_SWIPE_SPRING_FRICTION,
+      overshootClamping: true,
+      useNativeDriver: true,
+    }).start(onComplete);
+  };
+  const completeDocumentSwipe = (screenKey: DocumentScreenKey, direction: 'previous' | 'next', velocity: number) => {
+    const nextScreen = getAdjacentDocumentScreen(screenKey, direction);
+
+    if (!nextScreen) {
+      return;
+    }
+
+    saveSelectedInputValue(inputValue, false);
+    Keyboard.dismiss();
+    setSelectedInputField(null);
+    setCalendarScreen(null);
+    setLastDocumentScreen(nextScreen);
+    documentSlideX.stopAnimation();
+    runDocumentSwipeSpring(direction === 'next' ? -width : width, velocity, () => {
+      setActiveScreen(nextScreen);
+      requestAnimationFrame(() => {
+        resetDocumentSwipe();
+      });
+    });
+  };
+  const startDocumentSwipe = (x: number, y: number) => {
+    documentSlideX.stopAnimation();
+    documentSlideX.setValue(0);
+    documentSwipeStart.current = { x, y, time: Date.now() };
+  };
+  const moveDocumentSwipe = (screenKey: DocumentScreenKey, x: number, y: number) => {
+    const start = documentSwipeStart.current;
+
+    if (!start) {
+      return;
+    }
+
+    const dx = x - start.x;
+    const dy = y - start.y;
+
+    if (Math.abs(dy) > DOCUMENT_SWIPE_VERTICAL_LIMIT) {
+      resetDocumentSwipe();
+      return;
+    }
+
+    if (Math.abs(dx) < 2) {
+      return;
+    }
+
+    const direction = dx < 0 ? 'next' : 'previous';
+    const previewScreen = getAdjacentDocumentScreen(screenKey, direction);
+
+    if (!previewScreen) {
+      documentSlideX.setValue(dx * DOCUMENT_SWIPE_EDGE_RESISTANCE);
+      return;
+    }
+
+    setDocumentSwipePreviewScreen(previewScreen);
+    setDocumentSwipePreviewDirection(direction);
+    documentSlideX.setValue(dx);
+  };
+  const finishDocumentSwipe = (screenKey: DocumentScreenKey, x: number, y: number) => {
+    const start = documentSwipeStart.current;
+    documentSwipeStart.current = null;
+
+    if (!start) {
+      return;
+    }
+
+    const dx = x - start.x;
+    const dy = y - start.y;
+    const direction = dx < 0 ? 'next' : 'previous';
+    const nextScreen = getAdjacentDocumentScreen(screenKey, direction);
+    const elapsedSeconds = Math.max((Date.now() - start.time) / 1000, 0.016);
+    const velocityDpPerSecond = Math.abs(dx / qualityScale) / elapsedSeconds;
+    const velocityPxPerSecond = dx / elapsedSeconds;
+
+    if (!nextScreen || Math.abs(dy) > DOCUMENT_SWIPE_VERTICAL_LIMIT) {
+      runDocumentSwipeSpring(0, velocityPxPerSecond, resetDocumentSwipe);
+      return;
+    }
+
+    if (
+      Math.abs(dx) >= width * DOCUMENT_SWIPE_COMMIT_RATIO
+      || velocityDpPerSecond >= DOCUMENT_SWIPE_FLING_VELOCITY_DP_PER_SECOND
+    ) {
+      completeDocumentSwipe(screenKey, direction, velocityPxPerSecond);
+      return;
+    }
+
+    runDocumentSwipeSpring(0, velocityPxPerSecond, resetDocumentSwipe);
   };
   const openRecentRecordsFromDocument = (screenKey: DocumentScreenKey) => {
     if (
@@ -2194,7 +2787,8 @@ export default function App() {
         return;
       }
 
-      const fileName = createPhotoFileName(boardKey);
+      const photoSiteName = selectedSiteName ?? draftValuesByScreen[boardKey]?.siteName ?? null;
+      const fileName = await createPhotoFileName(DOCUMENT_SCREENS[boardKey].title, photoSiteName);
       const photosDirectory = `${FileSystem.documentDirectory ?? ''}photos/`;
       const fileUri = `${photosDirectory}${fileName}`;
 
@@ -2208,7 +2802,7 @@ export default function App() {
       await savePhotoRecord({
         boardKey,
         photoScreenKey,
-        siteName: selectedSiteName ?? draftValuesByScreen[boardKey]?.siteName ?? null,
+        siteName: photoSiteName,
         fileName,
         fileUri,
         width: capturedPhoto.width,
@@ -2223,6 +2817,169 @@ export default function App() {
       setIsCapturingPhoto(false);
     }
   };
+  const getAlbumPhotoTargetRect = (photo: AlbumDisplayPhoto): ScreenRect | null => {
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const photoIndex = albumDisplayPhotos.findIndex((item) => item.key === photo.key);
+
+    if (photoIndex < 0) {
+      return null;
+    }
+
+    const column = photoIndex % ALBUM_GRID_COLUMNS;
+    const row = Math.floor(photoIndex / ALBUM_GRID_COLUMNS);
+    const itemWidth = ALBUM_GRID_ITEM_SIZE * qualityScale;
+    const itemHeight = (ALBUM_GRID_ITEM_SIZE * 3 / 4) * qualityScale;
+    const gap = ALBUM_GRID_GAP * qualityScale;
+    const padding = ALBUM_GRID_MARGIN * qualityScale;
+    const x = padding + column * (itemWidth + gap);
+    const y = (ALBUM_GRID_TOP * qualityScale) + padding + row * (itemHeight + gap) - albumScrollOffsetY.current;
+    const gridTop = ALBUM_GRID_TOP * qualityScale;
+    const gridBottom = ALBUM_GRID_BOTTOM * qualityScale;
+
+    if (y + itemHeight < gridTop || y > gridBottom) {
+      return null;
+    }
+
+    return { x, y, width: itemWidth, height: itemHeight };
+  };
+  const finishHeroOpen = () => {
+    setActiveScreen('detailView');
+    setHeroTransition(null);
+    setHiddenAlbumPhotoKey(null);
+    detailUiOpacity.value = 0;
+    detailScale.value = 1;
+    detailBaseScale.value = 1;
+    detailTranslateX.value = 0;
+    detailTranslateY.value = 0;
+    detailBaseTranslateX.value = 0;
+    detailBaseTranslateY.value = 0;
+    detailUiOpacity.value = withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) });
+  };
+  const finishHeroClose = () => {
+    setHeroTransition(null);
+    setHiddenAlbumPhotoKey(null);
+    setSelectedAlbumDisplayPhoto(null);
+    setSelectedPhotoRecord(null);
+    detailScale.value = 1;
+    detailBaseScale.value = 1;
+    detailTranslateX.value = 0;
+    detailTranslateY.value = 0;
+    detailBaseTranslateX.value = 0;
+    detailBaseTranslateY.value = 0;
+  };
+  const animateHeroToRect = (targetRect: ScreenRect, onComplete?: () => void) => {
+    const isFullViewerRect = targetRect.width >= width * 0.9;
+    heroBackgroundOpacity.value = withTiming(isFullViewerRect ? 1 : 0, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+    });
+    heroX.value = withTiming(targetRect.x, { duration: 260, easing: Easing.out(Easing.cubic) });
+    heroY.value = withTiming(targetRect.y, { duration: 260, easing: Easing.out(Easing.cubic) });
+    heroWidth.value = withTiming(targetRect.width, { duration: 260, easing: Easing.out(Easing.cubic) });
+    heroHeight.value = withTiming(targetRect.height, { duration: 260, easing: Easing.out(Easing.cubic) });
+    heroRadius.value = withTiming(isFullViewerRect ? 0 : 12, { duration: 260, easing: Easing.out(Easing.cubic) }, (finished) => {
+      if (finished && onComplete) {
+        runOnJS(onComplete)();
+      }
+    });
+  };
+  const openAlbumPhotoDetail = (photo: AlbumDisplayPhoto) => {
+    const measuredNode = albumThumbRefs.current[photo.key];
+
+    if (!measuredNode) {
+      setSelectedAlbumDisplayPhoto(photo);
+      setSelectedPhotoRecord(photo.photoRecord);
+      setActiveScreen('detailView');
+      return;
+    }
+
+    measuredNode?.measureInWindow((x, y, measuredWidth, measuredHeight) => {
+      const fallbackRect = getAlbumPhotoTargetRect(photo);
+      const startRect = measuredWidth > 0 && measuredHeight > 0
+        ? { x, y, width: measuredWidth, height: measuredHeight }
+        : fallbackRect;
+
+      if (!startRect) {
+        setSelectedAlbumDisplayPhoto(photo);
+        setSelectedPhotoRecord(photo.photoRecord);
+        setActiveScreen('detailView');
+        return;
+      }
+
+      const endRect = getContainRectForSource(photo.source, width, height);
+      setSelectedAlbumDisplayPhoto(photo);
+      setSelectedPhotoRecord(photo.photoRecord);
+      setHiddenAlbumPhotoKey(photo.key);
+      setHeroTransition({ photo });
+      detailUiOpacity.value = 0;
+      heroX.value = startRect.x;
+      heroY.value = startRect.y;
+      heroWidth.value = startRect.width;
+      heroHeight.value = startRect.height;
+      heroRadius.value = 12;
+      heroBackgroundOpacity.value = 0;
+      requestAnimationFrame(() => {
+        animateHeroToRect(endRect, finishHeroOpen);
+      });
+    });
+  };
+  const startHeroClose = () => {
+    if (!selectedAlbumDisplayPhoto) {
+      setActiveScreen('album');
+      return;
+    }
+
+    const photo = selectedAlbumDisplayPhoto;
+    const detailRect = getContainRectForSource(photo.source, width, height);
+    const targetRect = getAlbumPhotoTargetRect(photo);
+    setHeroTransition({ photo });
+    setHiddenAlbumPhotoKey(photo.key);
+    setActiveScreen('album');
+    heroX.value = detailRect.x;
+    heroY.value = detailRect.y;
+    heroWidth.value = detailRect.width;
+    heroHeight.value = detailRect.height;
+    heroRadius.value = 0;
+    heroBackgroundOpacity.value = 1;
+
+    requestAnimationFrame(() => {
+      if (targetRect) {
+        animateHeroToRect(targetRect, finishHeroClose);
+        return;
+      }
+
+      heroBackgroundOpacity.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) });
+      heroWidth.value = withTiming(detailRect.width * 0.92, { duration: 180, easing: Easing.out(Easing.cubic) });
+      heroHeight.value = withTiming(detailRect.height * 0.92, { duration: 180, easing: Easing.out(Easing.cubic) });
+      heroX.value = withTiming(detailRect.x + detailRect.width * 0.04, { duration: 180, easing: Easing.out(Easing.cubic) });
+      heroY.value = withTiming(detailRect.y + detailRect.height * 0.04, { duration: 180, easing: Easing.out(Easing.cubic) });
+      heroRadius.value = withTiming(12, { duration: 180, easing: Easing.out(Easing.cubic) }, (finished) => {
+        if (finished) {
+          runOnJS(finishHeroClose)();
+        }
+      });
+    });
+  };
+  const closeDetailView = () => {
+    detailUiOpacity.value = withTiming(0, { duration: 120, easing: Easing.out(Easing.cubic) }, (finished) => {
+      if (!finished) {
+        return;
+      }
+
+      if (detailScale.value !== 1 || detailTranslateX.value !== 0 || detailTranslateY.value !== 0) {
+        detailScale.value = withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) });
+        detailTranslateX.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
+        detailTranslateY.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) }, (resetFinished) => {
+          if (resetFinished) {
+            runOnJS(startHeroClose)();
+          }
+        });
+        return;
+      }
+
+      runOnJS(startHeroClose)();
+    });
+  };
   const deleteSelectedPhoto = () => {
     if (!selectedPhotoRecord) {
       return;
@@ -2230,6 +2987,7 @@ export default function App() {
 
     const photoToDelete = selectedPhotoRecord;
     setSelectedPhotoRecord(null);
+    setSelectedAlbumDisplayPhoto(null);
     setAlbumPhotoRecords((previous) => previous.filter((photo) => photo.id !== photoToDelete.id));
     setActiveScreen('album');
 
@@ -2256,6 +3014,25 @@ export default function App() {
         console.error('Failed to share selected photo.', error);
       });
   };
+  const renderHeroOverlay = () => {
+    if (!heroTransition) {
+      return null;
+    }
+
+    return (
+      <View pointerEvents="none" style={styles.heroOverlay}>
+        <Reanimated.View style={[styles.heroBackground, heroBackgroundAnimatedStyle]} />
+        <Reanimated.View style={[styles.heroImageFrame, heroImageAnimatedStyle]}>
+          <ExpoImage
+            source={heroTransition.photo.source}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            style={styles.heroImage}
+          />
+        </Reanimated.View>
+      </View>
+    );
+  };
   const shareFirstAlbumPhoto = () => {
     const [firstPhoto] = albumPhotoRecords;
 
@@ -2273,6 +3050,76 @@ export default function App() {
       })
       .catch((error: unknown) => {
         console.error('Failed to share album photo.', error);
+      });
+  };
+  const toggleAlbumSelectionMode = () => {
+    setAlbumSelectionMode((previous) => {
+      if (previous) {
+        setSelectedAlbumPhotoIds([]);
+      }
+      return !previous;
+    });
+  };
+  const toggleAlbumPhotoSelection = (photoId: number) => {
+    setSelectedAlbumPhotoIds((previous) => (
+      previous.includes(photoId)
+        ? previous.filter((id) => id !== photoId)
+        : [...previous, photoId]
+    ));
+  };
+  const enterAlbumSelectionMode = (photoId: number) => {
+    setAlbumSelectionMode(true);
+    setSelectedAlbumPhotoIds((previous) => (
+      previous.includes(photoId) ? previous : [...previous, photoId]
+    ));
+  };
+  const deleteSelectedAlbumPhotos = () => {
+    if (selectedAlbumPhotoIds.length === 0) {
+      return;
+    }
+
+    Alert.alert('선택된 사진 삭제', '선택된 사진을 삭제하시겠습니까?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '확인',
+        style: 'destructive',
+        onPress: () => {
+          const selectedIds = [...selectedAlbumPhotoIds];
+          const photosToDelete = albumPhotoRecords.filter((photo) => selectedIds.includes(photo.id));
+
+          setAlbumPhotoRecords((previous) => previous.filter((photo) => !selectedIds.includes(photo.id)));
+          setSelectedAlbumPhotoIds([]);
+          setAlbumSelectionMode(false);
+
+          void deletePhotoRecords(selectedIds)
+            .then(() => Promise.all(
+              photosToDelete.map((photo) => FileSystem.deleteAsync(photo.fileUri, { idempotent: true }))
+            ))
+            .catch((error: unknown) => {
+              console.error('Failed to delete selected album photos.', error);
+            });
+        },
+      },
+    ]);
+  };
+  const shareSelectedAlbumPhotos = () => {
+    const selectedPhotos = albumPhotoRecords.filter((photo) => selectedAlbumPhotoIds.includes(photo.id));
+    const [firstSelectedPhoto] = selectedPhotos;
+
+    if (!firstSelectedPhoto) {
+      return;
+    }
+
+    void Sharing.isAvailableAsync()
+      .then((isAvailable) => {
+        if (!isAvailable) {
+          return undefined;
+        }
+
+        return Sharing.shareAsync(firstSelectedPhoto.fileUri);
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to share selected album photo.', error);
       });
   };
   const saveDocumentInputValue = (
@@ -2672,13 +3519,6 @@ export default function App() {
               alignmentBaseline="central">
               보드판 선택
             </SvgText>
-            <Rect
-              x={200}
-              y={BOARD_SELECT_TITLE_AREA_TOP}
-              width={BOARD_WIDTH - 200}
-              height={BOARD_SELECT_TITLE_AREA_HEIGHT}
-              fill="#ffffff"
-            />
             <SvgText
               x={18.306}
               y={documentY(66.305)}
@@ -2873,14 +3713,6 @@ export default function App() {
 
               return (
                 <G key={`site-name-row-${siteName}`} onPress={() => applySiteName(siteName)}>
-                  <Rect
-                    x={20}
-                    y={rowY - 13}
-                    width={BOARD_WIDTH - 40}
-                    height={26}
-                    fill="#FFFFFF"
-                    opacity={0.01}
-                  />
                   <SvgText
                     x={20}
                     y={rowY}
@@ -3081,7 +3913,7 @@ export default function App() {
                     x={item.x + item.width / 2}
                     y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
                     fill="#000000"
-                    fontSize={14}
+                    fontSize={getRecentRecordCapsuleFontSize(item.label, item.width)}
                     textAnchor="middle"
                     alignmentBaseline="central">
                     {item.label}
@@ -3392,7 +4224,7 @@ export default function App() {
               fontWeight="700"
               textAnchor="middle"
               alignmentBaseline="central">
-              개인정보보호 및 앱권한 등 안내사항
+              {NOTICE_TITLE_LABEL}
             </SvgText>
             <SvgText
               x={18.306}
@@ -3422,7 +4254,7 @@ export default function App() {
             />
 
             {[
-              { key: 'home', label: '홈', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
+              { key: 'home', label: NOTICE_HOME_BUTTON_LABEL, x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
             ].map((button) => (
               <G key={`notice-action-${button.key}`} onPress={goHome}>
                 <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
@@ -3439,6 +4271,66 @@ export default function App() {
               </G>
             ))}
           </Svg>
+          <View
+            style={[
+              styles.noticeWebViewFrame,
+              boardPressableStyle(
+                0,
+                NOTICE_WEBVIEW_TOP,
+                BOARD_WIDTH,
+                NOTICE_WEBVIEW_BOTTOM - NOTICE_WEBVIEW_TOP,
+                qualityScale,
+              ),
+            ]}>
+            <WebView
+              source={{ uri: NOTICE_WEBVIEW_URL }}
+              originWhitelist={['*']}
+              style={styles.noticeWebView}
+              containerStyle={styles.noticeWebViewContainer}
+              javaScriptEnabled
+              domStorageEnabled
+              sharedCookiesEnabled
+              thirdPartyCookiesEnabled
+              mixedContentMode="always"
+              nestedScrollEnabled
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
+              scalesPageToFit
+              textZoom={100}
+              androidLayerType="hardware"
+              setBuiltInZoomControls={false}
+              setDisplayZoomControls={false}
+              onLoadStart={() => {
+                setNoticeWebViewLoaded(false);
+                setNoticeWebViewFailed(false);
+              }}
+              onLoadEnd={() => {
+                setNoticeWebViewLoaded(true);
+              }}
+              onError={() => {
+                setNoticeWebViewFailed(true);
+                if (!noticeWebViewErrorShown) {
+                  setNoticeWebViewErrorShown(true);
+                  Alert.alert(NOTICE_WEBVIEW_ERROR_MESSAGE);
+                }
+              }}
+              onHttpError={() => {
+                setNoticeWebViewFailed(true);
+                if (!noticeWebViewErrorShown) {
+                  setNoticeWebViewErrorShown(true);
+                  Alert.alert(NOTICE_WEBVIEW_ERROR_MESSAGE);
+                }
+              }}
+            />
+            {!noticeWebViewLoaded || noticeWebViewFailed ? (
+              <View pointerEvents="none" style={styles.noticeWebViewMessage}>
+                <Text style={styles.noticeWebViewMessageText}>
+                  {noticeWebViewFailed ? NOTICE_WEBVIEW_ERROR_MESSAGE : '안내사항을 불러오는 중입니다.'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           {appShareButton ? (
             <Pressable
               style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
@@ -3453,6 +4345,8 @@ export default function App() {
   }
 
   if (activeScreen === 'album') {
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+
     return (
       <View style={styles.qualityScreen}>
         <StatusBar hidden />
@@ -3500,79 +4394,29 @@ export default function App() {
               </SvgText>
             </G>
 
-            {albumPhotoRecords.slice(0, 12).map((photo, index) => {
-              const rowY = ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height + 28 + index * 28;
-
-              return (
-                <G
-                  key={`album-photo-row-${photo.id}`}
-                  onPress={() => {
-                    setSelectedPhotoRecord(photo);
-                    setActiveScreen('detailView');
-                  }}>
-                  <Rect
-                    x={20}
-                    y={rowY - 13}
-                    width={BOARD_WIDTH - 40}
-                    height={26}
-                    fill="#FFFFFF"
-                    opacity={0.01}
-                  />
-                  <SvgImage
-                    x={20}
-                    y={rowY - 10}
-                    width={20}
-                    height={20}
-                    href={{ uri: photo.fileUri }}
-                    preserveAspectRatio="xMidYMid slice"
-                  />
-                  <SvgText
-                    x={46}
-                    y={rowY}
-                    fill="#000000"
-                    fontSize={14}
-                    textAnchor="start"
-                    alignmentBaseline="central">
-                    {photo.siteName || selectedSiteName || '현장명'}
-                  </SvgText>
-                  <SvgText
-                    x={BOARD_WIDTH - 20}
-                    y={rowY}
-                    fill="#000000"
-                    fontSize={14}
-                    textAnchor="end"
-                    alignmentBaseline="central">
-                    {photo.fileName}
-                  </SvgText>
-                </G>
-              );
-            })}
-
-            <G>
-              <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
-              <SvgText
-                x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
-                y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
-                fill="#000000"
-                fontSize={16}
-                fontWeight="700"
-                textAnchor="middle"
-                alignmentBaseline="central">
-                사진공유
-              </SvgText>
-            </G>
-
             {FOOTER_ACTION_BUTTONS.map((button) => (
               <G
                 key={`album-footer-action-${button.key}`}
                 onPress={
                   button.key === 'notice'
-                    ? () => setActiveScreen('notice')
+                    ? toggleAlbumSelectionMode
                     : button.key === 'app-share'
                       ? goHome
-                      : undefined
+                      : deleteSelectedAlbumPhotos
                 }>
                 <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                {button.key === 'notice' && albumSelectionMode ? (
+                  <Rect
+                    x={button.x}
+                    y={FOOTER_ACTION_BUTTON_TOP}
+                    width={PRIMARY_ACTION_BUTTON_WIDTH}
+                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
+                    rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                    ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                    fill="#C6F35E"
+                    opacity={0.45}
+                  />
+                ) : null}
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -3584,15 +4428,111 @@ export default function App() {
                   {button.key === 'notice'
                     ? '선택모드'
                     : button.key === 'remove-ad'
-                      ? '선택삭제'
+                      ? '삭제하기'
                       : '홈'}
                 </SvgText>
               </G>
             ))}
           </Svg>
+          <ScrollView
+            ref={albumGridScrollRef}
+            style={[
+              styles.albumGridScroll,
+              boardPressableStyle(
+                0,
+                ALBUM_GRID_TOP,
+                BOARD_WIDTH,
+                ALBUM_GRID_BOTTOM - ALBUM_GRID_TOP,
+                qualityScale,
+              ),
+            ]}
+            contentContainerStyle={[
+              styles.albumGridContent,
+              {
+                padding: ALBUM_GRID_MARGIN * qualityScale,
+                gap: ALBUM_GRID_GAP * qualityScale,
+              },
+            ]}
+            onScroll={(event) => {
+              albumScrollOffsetY.current = event.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}>
+            {albumDisplayPhotos.map((photo) => {
+              const isSelectable = Boolean(photo.photoRecord);
+              const isSelected = photo.photoRecord ? selectedAlbumPhotoIds.includes(photo.photoRecord.id) : false;
+
+              return (
+                <View
+                  key={`album-grid-photo-${photo.key}`}
+                  ref={(node) => {
+                    albumThumbRefs.current[photo.key] = node;
+                  }}
+                  collapsable={false}
+                  style={{
+                    width: ALBUM_GRID_ITEM_SIZE * qualityScale,
+                    height: (ALBUM_GRID_ITEM_SIZE * 3 / 4) * qualityScale,
+                  }}>
+                  <Pressable
+                    style={styles.albumGridPressable}
+                    onPress={() => {
+                      if (albumSelectionMode) {
+                        if (photo.photoRecord) {
+                          toggleAlbumPhotoSelection(photo.photoRecord.id);
+                        }
+                        return;
+                      }
+
+                      openAlbumPhotoDetail(photo);
+                    }}
+                    onLongPress={() => {
+                      if (photo.photoRecord) {
+                        enterAlbumSelectionMode(photo.photoRecord.id);
+                      }
+                    }}>
+                    <ExpoImage
+                      source={photo.source}
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
+                      style={[
+                        styles.albumGridImage,
+                        hiddenAlbumPhotoKey === photo.key ? styles.hiddenAlbumPhoto : null,
+                      ]}
+                    />
+                    {isSelected ? (
+                      <View pointerEvents="none" style={styles.albumGridSelectedOverlay} />
+                    ) : null}
+                    {albumSelectionMode && !isSelectable ? (
+                      <View pointerEvents="none" style={styles.albumGridFixedOverlay} />
+                    ) : null}
+                  </Pressable>
+                </View>
+              );
+            })}
+          </ScrollView>
+          <Svg
+            pointerEvents="none"
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+            preserveAspectRatio="xMidYMid meet"
+            style={styles.albumShareLayer}>
+            <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
+            <SvgText
+              x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
+              y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
+              fill="#000000"
+              fontSize={16}
+              fontWeight="700"
+              textAnchor="middle"
+              alignmentBaseline="central">
+              {SHARE_BUTTON_LABEL}
+            </SvgText>
+          </Svg>
           <Pressable
             style={boardPressableStyle(SHARE_BUTTON_X, SHARE_BUTTON_Y, SHARE_BUTTON_WIDTH, SHARE_BUTTON_HEIGHT, qualityScale)}
-            onPress={shareFirstAlbumPhoto}
+            onPress={shareSelectedAlbumPhotos}
           >
             <View style={styles.touchTarget} />
           </Pressable>
@@ -3602,105 +4542,142 @@ export default function App() {
           >
             <View style={styles.touchTarget} />
           </Pressable>
-          {albumPhotoRecords.slice(0, 12).map((photo, index) => {
-            const rowY = ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height + 28 + index * 28;
-
-            return (
-              <Pressable
-                key={`album-photo-pressable-${photo.id}`}
-                style={boardPressableStyle(20, rowY - 13, BOARD_WIDTH - 40, 26, qualityScale)}
-                onPress={() => {
-                  setSelectedPhotoRecord(photo);
-                  setActiveScreen('detailView');
-                }}
-              >
-                <View style={styles.touchTarget} />
-              </Pressable>
-            );
-          })}
           {FOOTER_ACTION_BUTTONS.map((button) => (
             <Pressable
               key={`album-footer-action-pressable-${button.key}`}
               style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
               onPress={
                 button.key === 'notice'
-                  ? () => setActiveScreen('notice')
+                  ? toggleAlbumSelectionMode
                   : button.key === 'app-share'
                     ? goHome
-                    : undefined
+                    : deleteSelectedAlbumPhotos
               }
             >
-              <View style={styles.touchTarget} />
-            </Pressable>
+            <View style={styles.touchTarget} />
+          </Pressable>
           ))}
+          {renderHeroOverlay()}
         </View>
       </View>
     );
   }
 
   if (activeScreen === 'detailView') {
+    const detailAlbumPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const detailPhotoSource =
+      selectedAlbumDisplayPhoto?.source ?? (selectedPhotoRecord ? { uri: selectedPhotoRecord.fileUri } : undefined);
+    const detailPhotoRect = detailPhotoSource
+      ? getContainRectForSource(detailPhotoSource, width, height)
+      : { x: 0, y: 0, width: 0, height: 0 };
+    const detailThumbStripTop = Math.min(
+      detailPhotoRect.y + detailPhotoRect.height + 30,
+      height - (HOME_BUTTON.height * scale) - DETAIL_THUMB_STRIP_HEIGHT - 24,
+    );
+    const detailThumbStripSidePadding = Math.max((width - DETAIL_THUMB_WIDTH) / 2, 0);
+
     return (
-      <View style={styles.screen}>
+      <GestureHandlerRootView style={styles.detailScreen}>
         <StatusBar hidden />
-        <View style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}>
-          {selectedPhotoRecord ? (
-            <Image
-              source={{ uri: selectedPhotoRecord.fileUri }}
-              resizeMode="contain"
-              style={[
-                styles.detailPhoto,
-                {
-                  left: CAMERA_AREA.x * scale,
-                  top: CAMERA_AREA.y * scale,
-                  width: CAMERA_AREA.width * scale,
-                  height: CAMERA_AREA.height * scale,
-                },
-              ]}
-            />
+          {detailPhotoSource ? (
+            <GestureDetector gesture={detailImageGesture}>
+              <Reanimated.View
+                style={[
+                  styles.detailPhotoGestureFrame,
+                  {
+                    left: detailPhotoRect.x,
+                    top: detailPhotoRect.y,
+                    width: detailPhotoRect.width,
+                    height: detailPhotoRect.height,
+                  },
+                  detailImageGestureAnimatedStyle,
+                ]}>
+                <ExpoImage
+                  source={detailPhotoSource}
+                  contentFit="contain"
+                  cachePolicy="memory-disk"
+                  style={styles.detailPhoto}
+                />
+              </Reanimated.View>
+            </GestureDetector>
           ) : null}
+        <Reanimated.View style={[styles.detailControlsLayer, detailUiAnimatedStyle]}>
+          <ScrollView
+            ref={detailThumbStripRef}
+            horizontal
+            style={[
+              styles.detailThumbStrip,
+              {
+                top: detailThumbStripTop,
+                width,
+                height: DETAIL_THUMB_STRIP_HEIGHT,
+              },
+            ]}
+            contentContainerStyle={[
+              styles.detailThumbStripContent,
+              {
+                paddingHorizontal: detailThumbStripSidePadding,
+                gap: DETAIL_THUMB_STRIP_GAP,
+              },
+            ]}
+            onScrollBeginDrag={() => {
+              isDetailThumbAutoScrolling.current = false;
+            }}
+            onScroll={(event) => {
+              updateDetailPhotoFromThumbScroll(event.nativeEvent.contentOffset.x);
+            }}
+            onScrollEndDrag={(event) => {
+              snapDetailThumbStrip(event.nativeEvent.contentOffset.x);
+            }}
+            onMomentumScrollEnd={(event) => {
+              snapDetailThumbStrip(event.nativeEvent.contentOffset.x);
+            }}
+            scrollEventThrottle={16}
+            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}>
+            {detailAlbumPhotos.map((photo) => (
+              <Pressable
+                key={`detail-thumb-strip-${photo.key}`}
+                style={[
+                  styles.detailThumbButton,
+                  {
+                    width: DETAIL_THUMB_WIDTH,
+                    height: DETAIL_THUMB_HEIGHT,
+                  },
+                ]}
+                onPress={() => showDetailPhoto(photo)}>
+                <ExpoImage
+                  source={photo.source}
+                  contentFit="cover"
+                  contentPosition="center"
+                  cachePolicy="memory-disk"
+                  transition={0}
+                  style={styles.detailThumbImage}
+                />
+              </Pressable>
+            ))}
+          </ScrollView>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.detailThumbCenterFrame,
+              {
+                left: (width - DETAIL_THUMB_WIDTH) / 2 - 3,
+                top: detailThumbStripTop + (DETAIL_THUMB_STRIP_HEIGHT - DETAIL_THUMB_HEIGHT) / 2 - 3,
+                width: DETAIL_THUMB_WIDTH + 6,
+                height: DETAIL_THUMB_HEIGHT + 6,
+              },
+            ]}
+          />
+          <View style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}>
           <Svg
             width="100%"
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={selectedPhotoRecord ? 'none' : '#ffffff'} />
-            <Rect
-              x={0}
-              y={0}
-              width={BOARD_WIDTH}
-              height={BOARD_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
-            <Rect
-              x={CAMERA_AREA.x}
-              y={CAMERA_AREA.y}
-              width={CAMERA_AREA.width}
-              height={CAMERA_AREA.height}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
-            <Line
-              x1={0}
-              y1={DETAIL_SWIPE_AREA_TOP}
-              x2={BOARD_WIDTH}
-              y2={DETAIL_SWIPE_AREA_TOP}
-              stroke="#000000"
-              strokeWidth={1}
-            />
-            <Line
-              x1={0}
-              y1={DETAIL_SWIPE_AREA_BOTTOM}
-              x2={BOARD_WIDTH}
-              y2={DETAIL_SWIPE_AREA_BOTTOM}
-              stroke="#000000"
-              strokeWidth={1}
-            />
-
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="none" />
             <CapsuleButton label="삭제하기" {...HOME_BUTTON} x={20} onPress={deleteSelectedPhoto} />
-            <CapsuleButton label="닫기" {...HOME_BUTTON} onPress={() => setActiveScreen('album')} />
+            <CapsuleButton label="닫기" {...HOME_BUTTON} onPress={closeDetailView} />
             <CapsuleButton label="사진공유" {...HOME_BUTTON} x={BOARD_WIDTH - 20 - HOME_BUTTON.width} onPress={shareSelectedPhoto} />
           </Svg>
           <Pressable
@@ -3711,7 +4688,7 @@ export default function App() {
           </Pressable>
           <Pressable
             style={boardPressableStyle(HOME_BUTTON.x, HOME_BUTTON.y, HOME_BUTTON.width, HOME_BUTTON.height, scale)}
-            onPress={() => setActiveScreen('album')}
+            onPress={closeDetailView}
           >
             <View style={styles.touchTarget} />
           </Pressable>
@@ -3721,8 +4698,10 @@ export default function App() {
           >
             <View style={styles.touchTarget} />
           </Pressable>
-        </View>
-      </View>
+          </View>
+        </Reanimated.View>
+        {renderHeroOverlay()}
+      </GestureHandlerRootView>
     );
   }
 
@@ -3747,9 +4726,9 @@ export default function App() {
               strokeWidth={1}
             />
           </Svg>
-          <Image
+          <ExpoImage
             source={loadingLogo}
-            resizeMode="contain"
+            contentFit="contain"
             style={{
               position: 'absolute',
               left: ((BOARD_WIDTH - LOADING_LOGO_WIDTH) / 2) * qualityScale,
@@ -3763,11 +4742,211 @@ export default function App() {
     );
   }
 
+  const renderDocumentBoardSvg = (screenKey: DocumentScreenKey, keyPrefix: string) => {
+    const screen = DOCUMENT_SCREENS[screenKey];
+    const lines = getDocumentLines(screenKey, screen.lines);
+
+    return (
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+        preserveAspectRatio="xMidYMid meet">
+        <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+
+        {screen.polylines.map((polyline, index) => {
+          if (isWorkTypeTrianglePolyline(polyline)) {
+            return null;
+          }
+
+          if (polyline.closed && polyline.layer === '2') {
+            const bounds = getPolylineBounds(
+              polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer, screenKey)])
+            );
+            const rectWidth = bounds.maxX - bounds.minX;
+            const rectHeight = bounds.maxY - bounds.minY;
+
+            return (
+              <CapsuleRect
+                key={`${keyPrefix}-capsule-${index}`}
+                x={bounds.minX}
+                y={bounds.minY}
+                width={rectWidth}
+                height={rectHeight}
+                radius={rectHeight / 2}
+              />
+            );
+          }
+
+          return (
+            <Polygon
+              key={`${keyPrefix}-polyline-${index}`}
+              points={polyline.points
+                .map(([x, y]) => `${x},${documentPointY(y, polyline.layer, screenKey)}`)
+                .join(' ')}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+          );
+        })}
+
+        {lines.map((line, index) => (
+          <Line
+            key={`${keyPrefix}-line-${index}`}
+            x1={line.x1}
+            y1={documentTableY(line.y1, screenKey)}
+            x2={line.x2}
+            y2={documentTableY(line.y2, screenKey)}
+            stroke="#000000"
+            strokeWidth={1}
+          />
+        ))}
+
+        <WorkTypeChangeIcon screenKey={screenKey} />
+
+        {screenKey === 'wallRebar' ? (
+          <>
+            <Line x1={15} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(294.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={15} y1={rebarDetailY(319.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={15} y1={rebarDetailY(294.571)} x2={15} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={70} y1={rebarDetailY(294.571)} x2={70} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={345} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+          </>
+        ) : null}
+
+        {screenKey === 'columnRebar' || screenKey === 'beamRebar' ? (
+          <>
+            <Line x1={SYMBOL_SPEC_X} y1={documentY(219.571)} x2={SYMBOL_SPEC_X} y2={documentY(244.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={SYMBOL_SECOND_INPUT_X} y1={documentY(219.571)} x2={SYMBOL_SECOND_INPUT_X} y2={documentY(244.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={15} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(294.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={15} y1={rebarDetailY(319.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={15} y1={rebarDetailY(294.571)} x2={15} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={70} y1={rebarDetailY(294.571)} x2={70} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+            <Line x1={345} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+          </>
+        ) : null}
+
+        <Rect
+          x={0}
+          y={RECENT_IMAGE_AREA_TOP}
+          width={BOARD_WIDTH}
+          height={RECENT_IMAGE_AREA_HEIGHT}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={1}
+        />
+
+        {screen.texts.map((text, index) => (
+          <SvgText
+            key={`${keyPrefix}-text-${index}`}
+            x={isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x}
+            y={documentTextY(text.y, text.layer)}
+            fill="#000000"
+            fontSize={isBoardNameText(text.layer, text.y) ? BOARD_NAME_FONT_SIZE : text.layer === '5' ? TITLE_FONT_SIZE : text.size}
+            textAnchor={text.layer === '5' ? 'middle' : 'start'}
+            alignmentBaseline={text.layer === '5' || isBoardNameText(text.layer, text.y) ? 'central' : undefined}
+            rotation={-text.rotate}
+            originX={isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x}
+            originY={documentTextY(text.y, text.layer)}>
+            {getDocumentTextLabel(text.text, screen.title)}
+          </SvgText>
+        ))}
+
+        {getDocumentTableTexts(screen.title, screenKey).map((text) => {
+          const displayLabel = getDisplayTableLabel(text, screenKey, draftValuesByScreen[screenKey]);
+
+          return (
+            <SvgText
+              key={`${keyPrefix}-table-text-${text.key}`}
+              x={text.x}
+              y={text.y}
+              fill={getTextFill(displayLabel)}
+              fontSize={text.fontSize}
+              textAnchor={text.anchor}
+              alignmentBaseline="central">
+              {Array.isArray(displayLabel)
+                ? displayLabel.map((line, lineIndex) => (
+                    <TSpan key={`${keyPrefix}-${text.key}-${lineIndex}`} x={text.x} dy={lineIndex === 0 ? -6 : 12}>
+                      {line}
+                    </TSpan>
+                  ))
+                : displayLabel}
+            </SvgText>
+          );
+        })}
+
+        {screenKey === 'quality' ? (
+          <SvgText x={BOARD_WIDTH / 2} y={BOARD_TYPE_HINT_Y} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+            {BOARD_TYPE_HINT_LABEL}
+          </SvgText>
+        ) : null}
+
+        {PRIMARY_ACTION_BUTTONS.map((button) => (
+          <G key={`${keyPrefix}-primary-action-${button.key}`}>
+            <CapsuleRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+            <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+              {button.label}
+            </SvgText>
+          </G>
+        ))}
+
+        {isRebarDocumentScreen(screenKey)
+          ? SYMBOL_ACTION_BUTTONS.map((button) => (
+              <G key={`${keyPrefix}-symbol-action-${button.key}`}>
+                <CapsuleRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+                  {button.label}
+                </SvgText>
+              </G>
+            ))
+          : null}
+
+        <G>
+          <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
+          <SvgText x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2} y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+            {SHARE_BUTTON_LABEL}
+          </SvgText>
+        </G>
+
+        {FOOTER_ACTION_BUTTONS.map((button) => (
+          <G key={`${keyPrefix}-footer-action-${button.key}`}>
+            <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+            <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+              {button.label}
+            </SvgText>
+          </G>
+        ))}
+      </Svg>
+    );
+  };
+
   if (documentScreen && activeDocumentScreen) {
     return (
       <View style={styles.qualityScreen}>
         <StatusBar hidden />
-        <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
+        <Animated.View
+          style={{
+            width: BOARD_WIDTH * qualityScale,
+            height: BOARD_HEIGHT * qualityScale,
+            transform: [{ translateX: documentSlideX }],
+          }}>
+          {documentSwipePreviewScreen && documentSwipePreviewDirection ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.documentSwipePreview,
+                {
+                  left: documentSwipePreviewDirection === 'next'
+                    ? BOARD_WIDTH * qualityScale
+                    : -BOARD_WIDTH * qualityScale,
+                  width: BOARD_WIDTH * qualityScale,
+                  height: BOARD_HEIGHT * qualityScale,
+                },
+              ]}>
+              {renderDocumentBoardSvg(documentSwipePreviewScreen, 'swipe-preview')}
+            </View>
+          ) : null}
           <Svg
             width="100%"
             height="100%"
@@ -3828,24 +5007,11 @@ export default function App() {
 
             {activeScreen === 'wallRebar' ? (
               <>
-                <Rect
-                  x={15}
-                  y={documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
-                  width={55}
-                  height={documentY(319.571) - documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
-                <Rect
-                  x={70}
-                  y={documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
-                  width={275}
-                  height={documentY(319.571) - documentY(WALL_REBAR_HORIZONTAL_SPLIT_Y)}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <Line x1={15} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(294.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={15} y1={rebarDetailY(319.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={15} y1={rebarDetailY(294.571)} x2={15} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={70} y1={rebarDetailY(294.571)} x2={70} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={345} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
               </>
             ) : null}
 
@@ -3867,24 +5033,11 @@ export default function App() {
                   stroke="#000000"
                   strokeWidth={1}
                 />
-                <Rect
-                  x={15}
-                  y={documentY(294.571)}
-                  width={55}
-                  height={25}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
-                <Rect
-                  x={70}
-                  y={documentY(294.571)}
-                  width={275}
-                  height={25}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
+                <Line x1={15} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(294.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={15} y1={rebarDetailY(319.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={15} y1={rebarDetailY(294.571)} x2={15} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={70} y1={rebarDetailY(294.571)} x2={70} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
+                <Line x1={345} y1={rebarDetailY(294.571)} x2={345} y2={rebarDetailY(319.571)} stroke="#000000" strokeWidth={1} />
               </>
             ) : null}
 
@@ -3959,24 +5112,6 @@ export default function App() {
               );
             })}
 
-            {DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen].map((target) => {
-              const top = documentTableY(target.top, activeDocumentScreen);
-              const bottom = documentTableY(target.bottom, activeDocumentScreen);
-
-              return (
-                <Rect
-                  key={`document-input-target-${target.key}`}
-                  x={target.left}
-                  y={top}
-                  width={target.right - target.left}
-                  height={bottom - top}
-                  fill="#FFFFFF"
-                  opacity={0.01}
-                  onPress={() => selectDocumentInputField(activeDocumentScreen, target.fieldKey)}
-                />
-              );
-            })}
-
             {activeScreen === 'quality' ? (
               <SvgText
                 x={BOARD_WIDTH / 2}
@@ -3985,7 +5120,7 @@ export default function App() {
                 fontSize={14}
                 textAnchor="middle"
                 alignmentBaseline="central">
-                공종칸을 선택하면 보드판 종류를 선택할수 있습니다.
+                {BOARD_TYPE_HINT_LABEL}
               </SvgText>
             ) : null}
 
@@ -4002,21 +5137,6 @@ export default function App() {
                   alignmentBaseline="central">
                   {button.label}
                 </SvgText>
-                <Rect
-                  x={button.x}
-                  y={PRIMARY_ACTION_BUTTON_TOP}
-                  width={PRIMARY_ACTION_BUTTON_WIDTH}
-                  height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                  fill="#FFFFFF"
-                  opacity={0.01}
-                  onPress={
-                    button.key === 'album'
-                      ? () => openScreenFromDocument('album')
-                      : button.key === 'camera'
-                        ? () => openPhotoScreen(activeDocumentScreen)
-                        : () => openRecentRecordsFromDocument(activeDocumentScreen)
-                  }
-                />
               </G>
             ))}
 
@@ -4034,19 +5154,6 @@ export default function App() {
                       alignmentBaseline="central">
                       {button.label}
                     </SvgText>
-                    <Rect
-                      x={button.x}
-                      y={SYMBOL_ACTION_BUTTON_TOP}
-                      width={PRIMARY_ACTION_BUTTON_WIDTH}
-                      height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                      fill="#FFFFFF"
-                      opacity={0.01}
-                      onPress={
-                        button.key === 'symbol-list'
-                          ? () => openScreenFromDocument('symbolList')
-                          : () => saveCurrentSymbol(activeDocumentScreen)
-                      }
-                    />
                   </G>
                 ))
               : null}
@@ -4061,7 +5168,7 @@ export default function App() {
                 fontWeight="700"
                 textAnchor="middle"
                 alignmentBaseline="central">
-                공유하기
+                {SHARE_BUTTON_LABEL}
               </SvgText>
             </G>
 
@@ -4078,17 +5185,6 @@ export default function App() {
                   alignmentBaseline="central">
                   {button.label}
                 </SvgText>
-                {button.key === 'notice' ? (
-                  <Rect
-                    x={button.x}
-                    y={FOOTER_ACTION_BUTTON_TOP}
-                    width={PRIMARY_ACTION_BUTTON_WIDTH}
-                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                    fill="#FFFFFF"
-                    opacity={0.01}
-                    onPress={() => openScreenFromDocument('notice')}
-                  />
-                ) : null}
               </G>
             ))}
           </Svg>
@@ -4101,9 +5197,22 @@ export default function App() {
           >
             <View style={styles.touchTarget} />
           </Pressable>
+          <View
+            style={[
+              styles.documentSwipeArea,
+              boardPressableStyle(0, RECENT_IMAGE_AREA_TOP, BOARD_WIDTH, RECENT_IMAGE_AREA_HEIGHT, qualityScale),
+            ]}
+            onTouchStart={(event) => startDocumentSwipe(event.nativeEvent.pageX, event.nativeEvent.pageY)}
+            onTouchMove={(event) => moveDocumentSwipe(activeDocumentScreen, event.nativeEvent.pageX, event.nativeEvent.pageY)}
+            onTouchEnd={(event) => finishDocumentSwipe(activeDocumentScreen, event.nativeEvent.pageX, event.nativeEvent.pageY)}
+            onTouchCancel={() => {
+              resetDocumentSwipe();
+            }}
+          >
+          </View>
           {DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen].map((target) => {
-            const top = documentTableY(target.top, activeDocumentScreen);
-            const bottom = documentTableY(target.bottom, activeDocumentScreen);
+            const top = documentInputTargetY(target.top, activeDocumentScreen);
+            const bottom = documentInputTargetY(target.bottom, activeDocumentScreen);
 
             return (
               <Pressable
@@ -4129,8 +5238,8 @@ export default function App() {
           </Pressable>
           {(() => {
             const dateTarget = getDateTarget(activeDocumentScreen);
-            const top = documentTableY(dateTarget.top, activeDocumentScreen);
-            const bottom = documentTableY(dateTarget.bottom, activeDocumentScreen);
+            const top = documentInputTargetY(dateTarget.top, activeDocumentScreen);
+            const bottom = documentInputTargetY(dateTarget.bottom, activeDocumentScreen);
 
             return (
               <Pressable
@@ -4186,7 +5295,7 @@ export default function App() {
               <View style={styles.touchTarget} />
             </Pressable>
           ))}
-        </View>
+        </Animated.View>
         {selectedInputField?.screenKey === activeDocumentScreen ? (() => {
           const inputTargets = DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen];
           const targetIndex = inputTargets.findIndex((inputTarget) => (
@@ -4203,8 +5312,8 @@ export default function App() {
             return null;
           }
 
-          const top = documentTableY(target.top, activeDocumentScreen);
-          const bottom = documentTableY(target.bottom, activeDocumentScreen);
+          const top = documentInputTargetY(target.top, activeDocumentScreen);
+          const bottom = documentInputTargetY(target.bottom, activeDocumentScreen);
 
           return (
             <>
@@ -4339,6 +5448,13 @@ export default function App() {
     );
   }
 
+  const activePhotoDocumentScreen = isPhotoScreenKey(activeScreen)
+    ? DOCUMENT_SCREEN_BY_PHOTO[activeScreen]
+    : undefined;
+  const activePhotoDraftValues = activePhotoDocumentScreen
+    ? draftValuesByScreen[activePhotoDocumentScreen]
+    : undefined;
+
   return (
     <View style={styles.screen}>
       <StatusBar hidden />
@@ -4386,6 +5502,13 @@ export default function App() {
 
           {isPhotoScreenKey(activeScreen) && PHOTO_SCREENS[activeScreen].showDocumentTable ? (
             <G transform={DOCUMENT_TABLE_SCALE_TRANSFORM}>
+              <Rect
+                x={moveTableX(DOCUMENT_TABLE.x)}
+                y={moveTableY(DOCUMENT_TABLE.y)}
+                width={DOCUMENT_TABLE.width}
+                height={DOCUMENT_TABLE.height}
+                fill="#ffffff"
+              />
               {tablePolylines.map((polyline, index) => (
                 <Polygon
                   key={`table-polyline-${index}`}
@@ -4410,33 +5533,23 @@ export default function App() {
                 />
               ))}
 
-              {tableTexts.map((text, index) => {
-                const placement = getTableTextPlacement(text);
-
-                return (
-                  <SvgText
-                    key={`table-text-${index}`}
-                    x={placement.x}
-                    y={placement.y}
-                    fill={getTextFill(text.text)}
-                    fontSize={getTableTextSize(text)}
-                    textAnchor={placement.anchor}
-                    alignmentBaseline="central"
-                    rotation={-text.rotate}
-                    originX={placement.x}
-                    originY={placement.y}>
-                    {text.text}
-                  </SvgText>
-                );
-              })}
+              {getDocumentTableTexts(DOCUMENT_SCREENS.quality.title, 'quality').map((text) => renderScaledTableText({
+                keyPrefix: 'quality-photo-text',
+                text,
+                screenKey: 'quality',
+                values: activePhotoDraftValues,
+                x: qualityPhotoTableTextX(text.x),
+                y: qualityPhotoTableTextY(text.y),
+                scaleValue: 1,
+              }))}
             </G>
           ) : null}
 
-          {activeScreen === 'foundationRebarPhoto' ? <FoundationRebarPhotoDocumentTable /> : null}
-          {activeScreen === 'foundationSlabRebarPhoto' ? <FoundationSlabRebarPhotoDocumentTable /> : null}
-          {activeScreen === 'wallRebarPhoto' ? <WallRebarPhotoDocumentTable /> : null}
-          {activeScreen === 'columnRebarPhoto' ? <ColumnRebarPhotoDocumentTable /> : null}
-          {activeScreen === 'beamRebarPhoto' ? <BeamRebarPhotoDocumentTable /> : null}
+          {activeScreen === 'foundationRebarPhoto' ? <FoundationRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
+          {activeScreen === 'foundationSlabRebarPhoto' ? <FoundationSlabRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
+          {activeScreen === 'wallRebarPhoto' ? <WallRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
+          {activeScreen === 'columnRebarPhoto' ? <ColumnRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
+          {activeScreen === 'beamRebarPhoto' ? <BeamRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
 
           <CapsuleButton
             label="사진찍기"
@@ -4487,6 +5600,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#ffffff',
   },
+  detailScreen: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
   qualityScreen: {
     flex: 1,
     alignItems: 'center',
@@ -4496,13 +5613,153 @@ const styles = StyleSheet.create({
   cameraPreview: {
     position: 'absolute',
   },
+  detailControlsLayer: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailPhotoGestureFrame: {
+    position: 'absolute',
+    backgroundColor: '#000000',
+  },
   detailPhoto: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#000000',
+  },
+  detailThumbStrip: {
+    position: 'absolute',
+    left: 0,
+    zIndex: 8,
+    elevation: 8,
+  },
+  detailThumbStripContent: {
+    alignItems: 'center',
+  },
+  detailThumbButton: {
+    overflow: 'hidden',
+    borderRadius: 6,
+    backgroundColor: 'transparent',
+  },
+  detailThumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  detailThumbCenterFrame: {
+    position: 'absolute',
+    zIndex: 10,
+    elevation: 10,
+    borderRadius: 6,
+    borderWidth: 3,
+    borderColor: '#C6F35E',
+  },
+  albumGridScroll: {
     position: 'absolute',
     backgroundColor: '#ffffff',
+  },
+  albumGridContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+  },
+  albumGridPressable: {
+    width: '100%',
+    height: '100%',
+  },
+  albumGridImage: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#ffffff',
+  },
+  hiddenAlbumPhoto: {
+    opacity: 0,
+  },
+  heroOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 50,
+    elevation: 50,
+  },
+  heroBackground: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#000000',
+  },
+  heroImageFrame: {
+    position: 'absolute',
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+  },
+  heroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  albumShareLayer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    zIndex: 4,
+    elevation: 4,
+  },
+  albumGridSelectedOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: '#C6F35E',
+    opacity: 0.45,
+  },
+  albumGridFixedOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  noticeWebViewFrame: {
+    position: 'absolute',
+    backgroundColor: '#ffffff',
+    zIndex: 5,
+    elevation: 5,
+    overflow: 'hidden',
+  },
+  noticeWebViewContainer: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  noticeWebView: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  noticeWebViewMessage: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 20,
+  },
+  noticeWebViewMessageText: {
+    color: '#000000',
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
   },
   touchTarget: {
     flex: 1,
     backgroundColor: 'transparent',
+  },
+  documentSwipeArea: {
+    position: 'absolute',
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
+  },
+  documentSwipePreview: {
+    position: 'absolute',
+    top: 0,
   },
   inlineDocumentInput: {
     position: 'absolute',
