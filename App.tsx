@@ -2182,6 +2182,9 @@ export default function App() {
   const heroRadius = useSharedValue(12);
   const heroBackgroundOpacity = useSharedValue(0);
   const detailUiOpacity = useSharedValue(0);
+  const detailCarouselX = useSharedValue(0);
+  const detailCarouselIndex = useSharedValue(0);
+  const detailCarouselMaxIndex = useSharedValue(0);
   const detailScale = useSharedValue(1);
   const detailBaseScale = useSharedValue(1);
   const detailTranslateX = useSharedValue(0);
@@ -2258,6 +2261,9 @@ export default function App() {
   const detailUiAnimatedStyle = useAnimatedStyle(() => ({
     opacity: detailUiOpacity.value,
   }));
+  const detailCarouselAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: detailCarouselX.value }],
+  }));
   const detailImageGestureAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: detailTranslateX.value },
@@ -2314,10 +2320,18 @@ export default function App() {
     centerDetailThumbAtIndex(selectedIndex, false, translationX);
   }
   function showDetailPhoto(photo: AlbumDisplayPhoto, shouldCenterThumb = true) {
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const photoIndex = albumDisplayPhotos.findIndex((item) => item.key === photo.key);
+
     detailThumbCurrentKey.current = photo.key;
     suppressNextDetailThumbAutoCenter.current = !shouldCenterThumb;
     setSelectedAlbumDisplayPhoto(photo);
     setSelectedPhotoRecord(photo.photoRecord);
+    if (photoIndex >= 0) {
+      detailCarouselIndex.value = photoIndex;
+      detailCarouselMaxIndex.value = Math.max(albumDisplayPhotos.length - 1, 0);
+      detailCarouselX.value = -photoIndex * width;
+    }
     detailScale.value = 1;
     detailBaseScale.value = 1;
     detailTranslateX.value = 0;
@@ -2382,7 +2396,7 @@ export default function App() {
     })
     .onUpdate((event) => {
       if (detailScale.value <= 1.01) {
-        detailTranslateX.value = event.translationX;
+        detailCarouselX.value = -detailCarouselIndex.value * width + event.translationX;
         runOnJS(syncDetailThumbStripDrag)(event.translationX);
         return;
       }
@@ -2392,18 +2406,27 @@ export default function App() {
     })
     .onEnd((event) => {
       if (detailScale.value <= 1.01) {
+        const currentIndex = detailCarouselIndex.value;
+        const relativeX = detailCarouselX.value + currentIndex * width;
         const shouldMove =
-          Math.abs(detailTranslateX.value - detailBaseTranslateX.value) > width * 0.18
+          Math.abs(relativeX) > width * 0.18
           || Math.abs(event.velocityX) > 550;
-        const direction = (Math.abs(event.velocityX) > 550 ? event.velocityX : detailTranslateX.value - detailBaseTranslateX.value) < 0
-          ? 'next'
-          : 'previous';
+        const direction = (Math.abs(event.velocityX) > 550 ? event.velocityX : relativeX) < 0
+          ? 1
+          : -1;
+        const nextIndex = shouldMove
+          ? Math.min(detailCarouselMaxIndex.value, Math.max(0, currentIndex + direction))
+          : currentIndex;
+
+        detailCarouselX.value = withSpring(-nextIndex * width, { stiffness: 100, damping: 15, overshootClamping: true }, (finished) => {
+          if (finished) {
+            runOnJS(showDetailPhotoByIndex)(nextIndex);
+          }
+        });
         detailTranslateX.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
         detailTranslateY.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
 
-        if (shouldMove) {
-          runOnJS(showAdjacentDetailPhoto)(direction);
-        } else {
+        if (nextIndex === currentIndex) {
           runOnJS(syncDetailThumbStripDrag)(0);
         }
         return;
@@ -2614,6 +2637,9 @@ export default function App() {
     }
 
     detailThumbCurrentKey.current = selectedAlbumDisplayPhoto.key;
+    detailCarouselIndex.value = selectedIndex;
+    detailCarouselMaxIndex.value = Math.max(albumDisplayPhotos.length - 1, 0);
+    detailCarouselX.value = -selectedIndex * width;
 
     if (suppressNextDetailThumbAutoCenter.current) {
       suppressNextDetailThumbAutoCenter.current = false;
@@ -2847,6 +2873,9 @@ export default function App() {
     setHeroTransition(null);
     setHiddenAlbumPhotoKey(null);
     detailUiOpacity.value = 0;
+    detailCarouselX.value = 0;
+    detailCarouselIndex.value = 0;
+    detailCarouselMaxIndex.value = 0;
     detailScale.value = 1;
     detailBaseScale.value = 1;
     detailTranslateX.value = 0;
@@ -2860,6 +2889,9 @@ export default function App() {
     setHiddenAlbumPhotoKey(null);
     setSelectedAlbumDisplayPhoto(null);
     setSelectedPhotoRecord(null);
+    detailCarouselX.value = 0;
+    detailCarouselIndex.value = 0;
+    detailCarouselMaxIndex.value = 0;
     detailScale.value = 1;
     detailBaseScale.value = 1;
     detailTranslateX.value = 0;
@@ -4565,6 +4597,14 @@ export default function App() {
 
   if (activeScreen === 'detailView') {
     const detailAlbumPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const detailCurrentIndex = selectedAlbumDisplayPhoto
+      ? detailAlbumPhotos.findIndex((photo) => photo.key === selectedAlbumDisplayPhoto.key)
+      : -1;
+    const detailCarouselPhotos = [
+      { photo: detailCurrentIndex > 0 ? detailAlbumPhotos[detailCurrentIndex - 1] : null, index: detailCurrentIndex - 1 },
+      { photo: selectedAlbumDisplayPhoto, index: detailCurrentIndex },
+      { photo: detailCurrentIndex >= 0 && detailCurrentIndex < detailAlbumPhotos.length - 1 ? detailAlbumPhotos[detailCurrentIndex + 1] : null, index: detailCurrentIndex + 1 },
+    ];
     const detailPhotoSource =
       selectedAlbumDisplayPhoto?.source ?? (selectedPhotoRecord ? { uri: selectedPhotoRecord.fileUri } : undefined);
     const detailPhotoRect = detailPhotoSource
@@ -4581,23 +4621,37 @@ export default function App() {
         <StatusBar hidden />
           {detailPhotoSource ? (
             <GestureDetector gesture={detailImageGesture}>
-              <Reanimated.View
-                style={[
-                  styles.detailPhotoGestureFrame,
-                  {
-                    left: detailPhotoRect.x,
-                    top: detailPhotoRect.y,
-                    width: detailPhotoRect.width,
-                    height: detailPhotoRect.height,
-                  },
-                  detailImageGestureAnimatedStyle,
-                ]}>
-                <ExpoImage
-                  source={detailPhotoSource}
-                  contentFit="contain"
-                  cachePolicy="memory-disk"
-                  style={styles.detailPhoto}
-                />
+              <Reanimated.View style={[styles.detailCarouselLayer, detailCarouselAnimatedStyle]}>
+                {detailCarouselPhotos.map(({ photo, index }) => {
+                  if (!photo || index < 0) {
+                    return null;
+                  }
+
+                  const photoRect = getContainRectForSource(photo.source, width, height);
+                  const isCurrentPhoto = index === detailCurrentIndex;
+
+                  return (
+                    <Reanimated.View
+                      key={`detail-carousel-photo-${photo.key}`}
+                      style={[
+                        styles.detailPhotoGestureFrame,
+                        {
+                          left: photoRect.x + index * width,
+                          top: photoRect.y,
+                          width: photoRect.width,
+                          height: photoRect.height,
+                        },
+                        isCurrentPhoto ? detailImageGestureAnimatedStyle : null,
+                      ]}>
+                      <ExpoImage
+                        source={photo.source}
+                        contentFit="contain"
+                        cachePolicy="memory-disk"
+                        style={styles.detailPhoto}
+                      />
+                    </Reanimated.View>
+                  );
+                })}
               </Reanimated.View>
             </GestureDetector>
           ) : null}
@@ -5621,6 +5675,9 @@ const styles = StyleSheet.create({
   detailPhotoGestureFrame: {
     position: 'absolute',
     backgroundColor: '#000000',
+  },
+  detailCarouselLayer: {
+    ...StyleSheet.absoluteFillObject,
   },
   detailPhoto: {
     width: '100%',
