@@ -500,6 +500,11 @@ const SITE_SELECT_FILTER_BUTTON = {
   width: 100,
   height: 30,
 };
+const SITE_SELECT_CAPSULE_GAP = 10;
+const SITE_SELECT_CAPSULE_ROW_GAP = 10;
+const SITE_SELECT_CAPSULE_LEFT = 20;
+const SITE_SELECT_CAPSULE_RIGHT = BOARD_WIDTH - 20;
+const SITE_SELECT_CAPSULE_MAX_WIDTH = SITE_SELECT_CAPSULE_RIGHT - SITE_SELECT_CAPSULE_LEFT;
 const RECENT_RECORD_CAPSULE_X = 10;
 const RECENT_RECORD_CAPSULE_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM + 20;
 const RECENT_RECORD_CAPSULE_HEIGHT = 30;
@@ -1059,6 +1064,40 @@ function getRecentRecordCapsuleFontSize(label: string, width: number) {
   }
 
   return Math.max(10, Math.floor((14 * usableWidth) / estimatedTextWidth));
+}
+
+function layoutSiteNameCapsules(siteNames: string[]) {
+  const firstRowStartX = SITE_SELECT_FILTER_BUTTON.x + SITE_SELECT_FILTER_BUTTON.width + SITE_SELECT_CAPSULE_GAP;
+  let x = firstRowStartX;
+  let y = SITE_SELECT_FILTER_BUTTON.y;
+
+  return siteNames.reduce<Array<{
+    siteName: string;
+    x: number;
+    y: number;
+    width: number;
+  }>>((items, siteName) => {
+    const width = Math.min(SITE_SELECT_CAPSULE_MAX_WIDTH, estimateRecentRecordCapsuleWidth(siteName));
+
+    if (x + width > SITE_SELECT_CAPSULE_RIGHT) {
+      x = SITE_SELECT_CAPSULE_LEFT;
+      y += RECENT_RECORD_CAPSULE_HEIGHT + SITE_SELECT_CAPSULE_ROW_GAP;
+    }
+
+    if (y + RECENT_RECORD_CAPSULE_HEIGHT > BOARD_SELECT_HOME_DIVIDER_Y - SITE_SELECT_CAPSULE_GAP) {
+      return items;
+    }
+
+    items.push({
+      siteName,
+      x,
+      y,
+      width,
+    });
+    x += width + SITE_SELECT_CAPSULE_GAP;
+
+    return items;
+  }, []);
 }
 
 function isModooPhotoFileName(fileName: string) {
@@ -3664,6 +3703,7 @@ export default function App() {
 
   if (activeScreen === 'siteSelect') {
     const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
+    const siteNameCapsules = layoutSiteNameCapsules(siteNames);
 
     return (
       <View style={styles.qualityScreen}>
@@ -3751,24 +3791,26 @@ export default function App() {
               strokeWidth={1}
             />
 
-            {siteNames.slice(0, 14).map((siteName, index) => {
-              const rowY = BOARD_SELECT_TITLE_AREA_BOTTOM + 58 + index * 28;
-
-              return (
-                <G key={`site-name-row-${siteName}`} onPress={() => applySiteName(siteName)}>
-                  <SvgText
-                    x={20}
-                    y={rowY}
-                    fill="#000000"
-                    fontSize={16}
-                    fontWeight="700"
-                    textAnchor="start"
-                    alignmentBaseline="central">
-                    {siteName}
-                  </SvgText>
-                </G>
-              );
-            })}
+            {siteNameCapsules.map((item) => (
+              <G key={`site-name-row-${item.siteName}`} onPress={() => applySiteName(item.siteName)}>
+                <CapsuleRect
+                  x={item.x}
+                  y={item.y}
+                  width={item.width}
+                  height={RECENT_RECORD_CAPSULE_HEIGHT}
+                  radius={RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                />
+                <SvgText
+                  x={item.x + item.width / 2}
+                  y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
+                  fill="#000000"
+                  fontSize={getRecentRecordCapsuleFontSize(item.siteName, item.width)}
+                  textAnchor="middle"
+                  alignmentBaseline="central">
+                  {item.siteName}
+                </SvgText>
+              </G>
+            ))}
 
             {appShareButton ? (
               <G onPress={() => setActiveScreen('album')}>
@@ -3791,19 +3833,15 @@ export default function App() {
           >
             <View style={styles.touchTarget} />
           </Pressable>
-          {siteNames.slice(0, 14).map((siteName, index) => {
-            const rowY = BOARD_SELECT_TITLE_AREA_BOTTOM + 58 + index * 28;
-
-            return (
-              <Pressable
-                key={`site-name-pressable-${siteName}`}
-                style={boardPressableStyle(20, rowY - 13, BOARD_WIDTH - 40, 26, qualityScale)}
-                onPress={() => applySiteName(siteName)}
-              >
-                <View style={styles.touchTarget} />
-              </Pressable>
-            );
-          })}
+          {siteNameCapsules.map((item) => (
+            <Pressable
+              key={`site-name-pressable-${item.siteName}`}
+              style={boardPressableStyle(item.x, item.y, item.width, RECENT_RECORD_CAPSULE_HEIGHT, qualityScale)}
+              onPress={() => applySiteName(item.siteName)}
+            >
+              <View style={styles.touchTarget} />
+            </Pressable>
+          ))}
           {appShareButton ? (
             <Pressable
               style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
