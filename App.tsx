@@ -18,6 +18,7 @@ import {
 import { CameraView } from 'expo-camera';
 import { Image as ExpoImage } from 'expo-image';
 import { WebView } from 'react-native-webview';
+import { captureRef } from 'react-native-view-shot';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
@@ -1705,6 +1706,53 @@ function qualityPhotoTableTextY(y: number) {
   return moveTableY(y - DOCUMENT_Y_OFFSET);
 }
 
+function QualityPhotoDocumentTable({ values }: { values: BoardDraftValues | undefined }) {
+  return (
+    <G transform={DOCUMENT_TABLE_SCALE_TRANSFORM}>
+      <Rect
+        x={moveTableX(DOCUMENT_TABLE.x)}
+        y={moveTableY(DOCUMENT_TABLE.y)}
+        width={DOCUMENT_TABLE.width}
+        height={DOCUMENT_TABLE.height}
+        fill="#ffffff"
+      />
+      {tablePolylines.map((polyline, index) => (
+        <Polygon
+          key={`quality-photo-polyline-${index}`}
+          points={polyline.points
+            .map(([x, y]) => `${moveTableX(x)},${moveTableY(y)}`)
+            .join(' ')}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {tableLines.map((line, index) => (
+        <Line
+          key={`quality-photo-line-${index}`}
+          x1={moveTableX(line.x1)}
+          y1={moveTableY(line.y1)}
+          x2={moveTableX(line.x2)}
+          y2={moveTableY(line.y2)}
+          stroke="#000000"
+          strokeWidth={1}
+        />
+      ))}
+
+      {getDocumentTableTexts(DOCUMENT_SCREENS.quality.title, 'quality').map((text) => renderScaledTableText({
+        keyPrefix: 'quality-photo-text',
+        text,
+        screenKey: 'quality',
+        values,
+        x: qualityPhotoTableTextX(text.x),
+        y: qualityPhotoTableTextY(text.y),
+        scaleValue: 1,
+      }))}
+    </G>
+  );
+}
+
 function foundationRebarPhotoTableX(x: number) {
   return FOUNDATION_REBAR_PHOTO_TABLE_LEFT
     + (x - FOUNDATION_REBAR_PHOTO_TABLE_SOURCE_LEFT) * FOUNDATION_REBAR_PHOTO_TABLE_SCALE;
@@ -2169,6 +2217,103 @@ function BeamRebarPhotoDocumentTable({ values }: { values: BoardDraftValues | un
   );
 }
 
+function PhotoDocumentOverlay({
+  photoScreenKey,
+  values,
+}: {
+  photoScreenKey: PhotoScreenKey;
+  values: BoardDraftValues | undefined;
+}) {
+  if (photoScreenKey === 'qualityPhoto') {
+    return <QualityPhotoDocumentTable values={values} />;
+  }
+  if (photoScreenKey === 'foundationRebarPhoto') {
+    return <FoundationRebarPhotoDocumentTable values={values} />;
+  }
+  if (photoScreenKey === 'foundationSlabRebarPhoto') {
+    return <FoundationSlabRebarPhotoDocumentTable values={values} />;
+  }
+  if (photoScreenKey === 'wallRebarPhoto') {
+    return <WallRebarPhotoDocumentTable values={values} />;
+  }
+  if (photoScreenKey === 'columnRebarPhoto') {
+    return <ColumnRebarPhotoDocumentTable values={values} />;
+  }
+  if (photoScreenKey === 'beamRebarPhoto') {
+    return <BeamRebarPhotoDocumentTable values={values} />;
+  }
+
+  return null;
+}
+
+function getPhotoMediaAssetId(photo: PhotoRecord) {
+  const assetId = photo.metadata?.mediaLibraryAssetId;
+  return typeof assetId === 'string' && assetId.length > 0 ? assetId : null;
+}
+
+async function savePhotoToModooAlbum(fileUri: string) {
+  const asset = await MediaLibrary.createAssetAsync(fileUri);
+  const album = await MediaLibrary.getAlbumAsync('modoo');
+
+  if (album) {
+    await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
+  } else {
+    await MediaLibrary.createAlbumAsync('modoo', asset, false);
+  }
+
+  return asset.id;
+}
+
+async function isMediaLibraryAssetAvailable(assetId: string) {
+  try {
+    await MediaLibrary.getAssetInfoAsync(assetId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function reconcilePhotoRecordsWithDeviceLibrary(records: PhotoRecord[]) {
+  const validRecords: PhotoRecord[] = [];
+  const staleRecords: PhotoRecord[] = [];
+
+  for (const photo of records) {
+    const fileInfo = await FileSystem.getInfoAsync(photo.fileUri);
+    if (!fileInfo.exists) {
+      staleRecords.push(photo);
+      continue;
+    }
+
+    const assetId = getPhotoMediaAssetId(photo);
+
+    if (!assetId) {
+      validRecords.push(photo);
+      continue;
+    }
+
+    const existsInDeviceLibrary = await isMediaLibraryAssetAvailable(assetId);
+    if (existsInDeviceLibrary) {
+      validRecords.push(photo);
+    } else {
+      staleRecords.push(photo);
+    }
+  }
+
+  if (staleRecords.length > 0) {
+    const staleIds = staleRecords.map((photo) => photo.id);
+    await deletePhotoRecords(staleIds).catch((error: unknown) => {
+      console.warn('Failed to remove stale photo records.', error);
+    });
+    await Promise.all(
+      staleRecords.map((photo) => FileSystem.deleteAsync(photo.fileUri, { idempotent: true }))
+    ).catch((error: unknown) => {
+      console.warn('Failed to remove stale photo files.', error);
+    });
+  }
+
+  return validRecords;
+}
+
 export default function App() {
   const [activeScreen, setActiveScreen] = useState<ActiveScreenKey>(INITIAL_SCREEN);
   const [lastDocumentScreen, setLastDocumentScreen] = useState<DocumentScreenKey>(AFTER_LOADING_SCREEN);
@@ -2197,6 +2342,7 @@ export default function App() {
   const [hiddenAlbumPhotoKey, setHiddenAlbumPhotoKey] = useState<string | null>(null);
   const [heroTransition, setHeroTransition] = useState<HeroTransitionState | null>(null);
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
+  const [capturedCameraPhotoUri, setCapturedCameraPhotoUri] = useState<string | null>(null);
   const [documentSwipePreviewScreen, setDocumentSwipePreviewScreen] = useState<DocumentScreenKey | null>(null);
   const [documentSwipePreviewDirection, setDocumentSwipePreviewDirection] = useState<'previous' | 'next' | null>(null);
   const [noticeWebViewErrorShown, setNoticeWebViewErrorShown] = useState(false);
@@ -2204,6 +2350,7 @@ export default function App() {
   const [noticeWebViewFailed, setNoticeWebViewFailed] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const cameraRef = useRef<CameraView>(null);
+  const photoCompositeRef = useRef<View>(null);
   const albumThumbRefs = useRef<Record<string, View | null>>({});
   const albumGridScrollRef = useRef<ScrollView>(null);
   const detailThumbStripRef = useRef<ScrollView>(null);
@@ -2612,7 +2759,8 @@ export default function App() {
 
     let isMounted = true;
 
-    loadPhotoRecords(lastDocumentScreen, selectedSiteName)
+    loadPhotoRecords()
+      .then((records) => reconcilePhotoRecordsWithDeviceLibrary(records))
       .then((records) => {
         if (isMounted) {
           setAlbumPhotoRecords(records);
@@ -2625,7 +2773,30 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [activeScreen, lastDocumentScreen, selectedSiteName]);
+  }, [activeScreen]);
+
+  useEffect(() => {
+    if (!activeDocumentScreen) {
+      return undefined;
+    }
+
+    let isMounted = true;
+
+    loadPhotoRecords(activeDocumentScreen)
+      .then((records) => reconcilePhotoRecordsWithDeviceLibrary(records))
+      .then((records) => {
+        if (isMounted) {
+          setAlbumPhotoRecords(records);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to load document photo records.', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeDocumentScreen]);
 
   useEffect(() => {
     if (!isPhotoScreenKey(activeScreen)) {
@@ -2849,44 +3020,82 @@ export default function App() {
 
     const boardKey = DOCUMENT_SCREEN_BY_PHOTO[photoScreenKey];
     setIsCapturingPhoto(true);
+    setCapturedCameraPhotoUri(null);
 
     try {
-      const capturedPhoto = await cameraRef.current.takePictureAsync({
-        quality: 0.9,
-        exif: false,
+      const cameraPhoto = await cameraRef.current.takePictureAsync({
+        quality: 1,
+        exif: true,
       });
 
-      if (!capturedPhoto?.uri) {
+      if (!cameraPhoto?.uri) {
+        return;
+      }
+
+      setCapturedCameraPhotoUri(cameraPhoto.uri);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      });
+
+      if (!photoCompositeRef.current) {
+        return;
+      }
+
+      const capturedPhotoUri = await captureRef(photoCompositeRef, {
+        format: 'jpg',
+        quality: 0.95,
+        result: 'tmpfile',
+      });
+
+      if (!capturedPhotoUri) {
         return;
       }
 
       const photoSiteName = selectedSiteName ?? draftValuesByScreen[boardKey]?.siteName ?? null;
       const fileName = await createPhotoFileName(DOCUMENT_SCREENS[boardKey].title, photoSiteName);
-      const photosDirectory = `${FileSystem.documentDirectory ?? ''}photos/`;
+      const photosDirectory = `${FileSystem.documentDirectory ?? ''}modoo/`;
       const fileUri = `${photosDirectory}${fileName}`;
 
       await FileSystem.makeDirectoryAsync(photosDirectory, { intermediates: true });
       await FileSystem.copyAsync({
-        from: capturedPhoto.uri,
+        from: capturedPhotoUri,
         to: fileUri,
       });
 
-      await MediaLibrary.saveToLibraryAsync(fileUri);
+      let savedToDeviceLibrary = true;
+      let mediaLibraryAssetId: string | null = null;
+      try {
+        mediaLibraryAssetId = await savePhotoToModooAlbum(fileUri);
+      } catch (mediaLibraryError: unknown) {
+        savedToDeviceLibrary = false;
+        console.warn('Saved photo internally, but could not save it to the device library.', mediaLibraryError);
+      }
+
       await savePhotoRecord({
         boardKey,
         photoScreenKey,
         siteName: photoSiteName,
         fileName,
         fileUri,
-        width: capturedPhoto.width,
-        height: capturedPhoto.height,
+        width: Math.round(CAMERA_AREA.width * scale),
+        height: Math.round(CAMERA_AREA.height * scale),
         metadata: {
-          sourceUri: capturedPhoto.uri,
+          captureMethod: 'view-shot',
+          cameraSourceUri: cameraPhoto.uri,
+          sourceUri: capturedPhotoUri,
+          savedToDeviceLibrary,
+          mediaLibraryAssetId,
         },
       });
+      const updatedPhotos = await loadPhotoRecords(boardKey);
+      setAlbumPhotoRecords(updatedPhotos);
+      setLastDocumentScreen(boardKey);
+      setActiveScreen(boardKey);
     } catch (error: unknown) {
       console.error('Failed to capture photo.', error);
+      Alert.alert('사진 저장 실패', '사진을 저장하지 못했습니다. 다시 시도해 주세요.');
     } finally {
+      setCapturedCameraPhotoUri(null);
       setIsCapturingPhoto(false);
     }
   };
@@ -3074,7 +3283,15 @@ export default function App() {
     setActiveScreen('album');
 
     void deletePhotoRecords([photoToDelete.id])
-      .then(() => FileSystem.deleteAsync(photoToDelete.fileUri, { idempotent: true }))
+      .then(async () => {
+        const mediaAssetId = getPhotoMediaAssetId(photoToDelete);
+        if (mediaAssetId) {
+          await MediaLibrary.deleteAssetsAsync([mediaAssetId]).catch((error: unknown) => {
+            console.warn('Failed to delete photo from device library.', error);
+          });
+        }
+        await FileSystem.deleteAsync(photoToDelete.fileUri, { idempotent: true });
+      })
       .catch((error: unknown) => {
         console.error('Failed to delete selected photo.', error);
       });
@@ -3174,9 +3391,21 @@ export default function App() {
           setAlbumSelectionMode(false);
 
           void deletePhotoRecords(selectedIds)
-            .then(() => Promise.all(
-              photosToDelete.map((photo) => FileSystem.deleteAsync(photo.fileUri, { idempotent: true }))
-            ))
+            .then(async () => {
+              const mediaAssetIds = photosToDelete
+                .map(getPhotoMediaAssetId)
+                .filter((assetId): assetId is string => Boolean(assetId));
+
+              if (mediaAssetIds.length > 0) {
+                await MediaLibrary.deleteAssetsAsync(mediaAssetIds).catch((error: unknown) => {
+                  console.warn('Failed to delete selected photos from device library.', error);
+                });
+              }
+
+              await Promise.all(
+                photosToDelete.map((photo) => FileSystem.deleteAsync(photo.fileUri, { idempotent: true }))
+              );
+            })
             .catch((error: unknown) => {
               console.error('Failed to delete selected album photos.', error);
             });
@@ -4940,17 +5169,38 @@ export default function App() {
           </>
         ) : null}
 
-        <Rect
-          x={0}
-          y={RECENT_IMAGE_AREA_TOP}
-          width={BOARD_WIDTH}
-          height={RECENT_IMAGE_AREA_HEIGHT}
-          fill="none"
-          stroke="#000000"
-          strokeWidth={1}
-        />
+          <Rect
+            x={0}
+            y={RECENT_IMAGE_AREA_TOP}
+            width={BOARD_WIDTH}
+            height={RECENT_IMAGE_AREA_HEIGHT}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={1}
+          />
+          {albumPhotoRecords[0] ? (
+            <SvgImage
+              href={{ uri: albumPhotoRecords[0].fileUri }}
+              x={0}
+              y={RECENT_IMAGE_AREA_TOP}
+              width={BOARD_WIDTH}
+              height={RECENT_IMAGE_AREA_HEIGHT}
+              preserveAspectRatio="xMidYMid slice"
+            />
+          ) : null}
+          {albumPhotoRecords[0] ? (
+            <Rect
+              x={0}
+              y={RECENT_IMAGE_AREA_TOP}
+              width={BOARD_WIDTH}
+              height={RECENT_IMAGE_AREA_HEIGHT}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={1}
+            />
+          ) : null}
 
-        {screen.texts.map((text, index) => (
+          {screen.texts.map((text, index) => (
           <SvgText
             key={`${keyPrefix}-text-${index}`}
             x={isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x}
@@ -5163,6 +5413,27 @@ export default function App() {
               stroke="#000000"
               strokeWidth={1}
             />
+            {albumPhotoRecords[0] ? (
+              <SvgImage
+                href={{ uri: albumPhotoRecords[0].fileUri }}
+                x={0}
+                y={RECENT_IMAGE_AREA_TOP}
+                width={BOARD_WIDTH}
+                height={RECENT_IMAGE_AREA_HEIGHT}
+                preserveAspectRatio="xMidYMid slice"
+              />
+            ) : null}
+            {albumPhotoRecords[0] ? (
+              <Rect
+                x={0}
+                y={RECENT_IMAGE_AREA_TOP}
+                width={BOARD_WIDTH}
+                height={RECENT_IMAGE_AREA_HEIGHT}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={1}
+              />
+            ) : null}
 
             {documentScreen.texts.map((text, index) => (
                 <SvgText
@@ -5588,6 +5859,34 @@ export default function App() {
             ]}
           />
         ) : null}
+        {isPhotoScreenKey(activeScreen) && capturedCameraPhotoUri ? (
+          <View
+            ref={photoCompositeRef}
+            collapsable={false}
+            style={[
+              styles.hiddenPhotoComposite,
+              {
+                width: CAMERA_AREA.width * scale,
+                height: CAMERA_AREA.height * scale,
+              },
+            ]}>
+            <ExpoImage
+              source={{ uri: capturedCameraPhotoUri }}
+              contentFit="cover"
+              cachePolicy="none"
+              style={styles.photoCompositeCamera}
+            />
+            <Svg
+              pointerEvents="none"
+              width="100%"
+              height="100%"
+              viewBox={`${CAMERA_AREA.x} ${CAMERA_AREA.y} ${CAMERA_AREA.width} ${CAMERA_AREA.height}`}
+              preserveAspectRatio="xMidYMid meet"
+              style={styles.photoCompositeOverlay}>
+              <PhotoDocumentOverlay photoScreenKey={activeScreen} values={activePhotoDraftValues} />
+            </Svg>
+          </View>
+        ) : null}
         <Svg
           width="100%"
           height="100%"
@@ -5612,57 +5911,9 @@ export default function App() {
             stroke="#000000"
             strokeWidth={1}
           />
-
-          {isPhotoScreenKey(activeScreen) && PHOTO_SCREENS[activeScreen].showDocumentTable ? (
-            <G transform={DOCUMENT_TABLE_SCALE_TRANSFORM}>
-              <Rect
-                x={moveTableX(DOCUMENT_TABLE.x)}
-                y={moveTableY(DOCUMENT_TABLE.y)}
-                width={DOCUMENT_TABLE.width}
-                height={DOCUMENT_TABLE.height}
-                fill="#ffffff"
-              />
-              {tablePolylines.map((polyline, index) => (
-                <Polygon
-                  key={`table-polyline-${index}`}
-                  points={polyline.points
-                    .map(([x, y]) => `${moveTableX(x)},${moveTableY(y)}`)
-                    .join(' ')}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
-              ))}
-
-              {tableLines.map((line, index) => (
-                <Line
-                  key={`table-line-${index}`}
-                  x1={moveTableX(line.x1)}
-                  y1={moveTableY(line.y1)}
-                  x2={moveTableX(line.x2)}
-                  y2={moveTableY(line.y2)}
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
-              ))}
-
-              {getDocumentTableTexts(DOCUMENT_SCREENS.quality.title, 'quality').map((text) => renderScaledTableText({
-                keyPrefix: 'quality-photo-text',
-                text,
-                screenKey: 'quality',
-                values: activePhotoDraftValues,
-                x: qualityPhotoTableTextX(text.x),
-                y: qualityPhotoTableTextY(text.y),
-                scaleValue: 1,
-              }))}
-            </G>
+          {isPhotoScreenKey(activeScreen) ? (
+            <PhotoDocumentOverlay photoScreenKey={activeScreen} values={activePhotoDraftValues} />
           ) : null}
-
-          {activeScreen === 'foundationRebarPhoto' ? <FoundationRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
-          {activeScreen === 'foundationSlabRebarPhoto' ? <FoundationSlabRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
-          {activeScreen === 'wallRebarPhoto' ? <WallRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
-          {activeScreen === 'columnRebarPhoto' ? <ColumnRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
-          {activeScreen === 'beamRebarPhoto' ? <BeamRebarPhotoDocumentTable values={activePhotoDraftValues} /> : null}
 
           <CapsuleButton
             label="사진찍기"
@@ -5725,6 +5976,19 @@ const styles = StyleSheet.create({
   },
   cameraPreview: {
     position: 'absolute',
+  },
+  hiddenPhotoComposite: {
+    position: 'absolute',
+    left: -10000,
+    top: 0,
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+  },
+  photoCompositeCamera: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  photoCompositeOverlay: {
+    ...StyleSheet.absoluteFillObject,
   },
   detailControlsLayer: {
     ...StyleSheet.absoluteFillObject,

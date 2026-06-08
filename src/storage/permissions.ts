@@ -66,8 +66,15 @@ export async function requestCapturePermissions() {
   const cameraPermission = await Camera.Camera.requestCameraPermissionsAsync();
   await savePermissionStatus('camera', cameraPermission, requestedAt);
 
-  const mediaLibraryPermission = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
-  await savePermissionStatus('mediaLibrary', mediaLibraryPermission, requestedAt);
+  const mediaLibraryPermission = await MediaLibrary.requestPermissionsAsync(false, ['photo'])
+    .catch((error: unknown) => {
+      console.warn('Media library permission is unavailable in this environment.', error);
+      return null;
+    });
+
+  if (mediaLibraryPermission) {
+    await savePermissionStatus('mediaLibrary', mediaLibraryPermission, requestedAt);
+  }
 
   return {
     camera: cameraPermission,
