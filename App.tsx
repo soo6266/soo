@@ -2182,6 +2182,7 @@ export default function App() {
   const heroRadius = useSharedValue(12);
   const heroBackgroundOpacity = useSharedValue(0);
   const detailUiOpacity = useSharedValue(0);
+  const detailZoomUiOpacity = useSharedValue(1);
   const detailCarouselX = useSharedValue(0);
   const detailCarouselIndex = useSharedValue(0);
   const detailCarouselMaxIndex = useSharedValue(0);
@@ -2259,7 +2260,7 @@ export default function App() {
     borderRadius: heroRadius.value,
   }));
   const detailUiAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: detailUiOpacity.value,
+    opacity: detailUiOpacity.value * detailZoomUiOpacity.value,
   }));
   const detailCarouselAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: detailCarouselX.value }],
@@ -2334,6 +2335,7 @@ export default function App() {
     }
     detailScale.value = 1;
     detailBaseScale.value = 1;
+    detailZoomUiOpacity.value = 1;
     detailTranslateX.value = 0;
     detailTranslateY.value = 0;
     detailBaseTranslateX.value = 0;
@@ -2379,13 +2381,18 @@ export default function App() {
       detailBaseScale.value = detailScale.value;
     })
     .onUpdate((event) => {
-      detailScale.value = Math.min(Math.max(detailBaseScale.value * event.scale, 1), 4);
+      const nextScale = Math.min(Math.max(detailBaseScale.value * event.scale, 0.85), 4);
+      detailScale.value = nextScale;
+      detailZoomUiOpacity.value = nextScale > 1.01 ? withTiming(0, { duration: 120, easing: Easing.out(Easing.cubic) }) : 1;
     })
     .onEnd(() => {
       if (detailScale.value < 1.02) {
         detailScale.value = withSpring(1, { stiffness: 100, damping: 15, overshootClamping: true });
         detailTranslateX.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
         detailTranslateY.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+        detailZoomUiOpacity.value = withTiming(1, { duration: 140, easing: Easing.out(Easing.cubic) });
+      } else {
+        detailZoomUiOpacity.value = withTiming(0, { duration: 120, easing: Easing.out(Easing.cubic) });
       }
       detailBaseScale.value = detailScale.value;
     });
@@ -2442,6 +2449,7 @@ export default function App() {
       detailScale.value = withSpring(shouldZoomIn ? 2 : 1, { stiffness: 100, damping: 15, overshootClamping: true });
       detailTranslateX.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
       detailTranslateY.value = withSpring(0, { stiffness: 100, damping: 15, overshootClamping: true });
+      detailZoomUiOpacity.value = withTiming(shouldZoomIn ? 0 : 1, { duration: 140, easing: Easing.out(Easing.cubic) });
       detailBaseScale.value = shouldZoomIn ? 2 : 1;
       detailBaseTranslateX.value = 0;
       detailBaseTranslateY.value = 0;
@@ -2878,6 +2886,7 @@ export default function App() {
     detailCarouselMaxIndex.value = 0;
     detailScale.value = 1;
     detailBaseScale.value = 1;
+    detailZoomUiOpacity.value = 1;
     detailTranslateX.value = 0;
     detailTranslateY.value = 0;
     detailBaseTranslateX.value = 0;
@@ -2894,6 +2903,7 @@ export default function App() {
     detailCarouselMaxIndex.value = 0;
     detailScale.value = 1;
     detailBaseScale.value = 1;
+    detailZoomUiOpacity.value = 1;
     detailTranslateX.value = 0;
     detailTranslateY.value = 0;
     detailBaseTranslateX.value = 0;
@@ -3000,6 +3010,7 @@ export default function App() {
 
       if (detailScale.value !== 1 || detailTranslateX.value !== 0 || detailTranslateY.value !== 0) {
         detailScale.value = withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) });
+        detailZoomUiOpacity.value = withTiming(1, { duration: 120, easing: Easing.out(Easing.cubic) });
         detailTranslateX.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
         detailTranslateY.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) }, (resetFinished) => {
           if (resetFinished) {
