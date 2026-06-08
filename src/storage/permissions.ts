@@ -81,3 +81,21 @@ export async function requestCapturePermissions() {
     mediaLibrary: mediaLibraryPermission,
   };
 }
+
+export async function getCapturePermissions() {
+  const cameraPermission = await Camera.Camera.getCameraPermissionsAsync();
+  const mediaLibraryPermission = await MediaLibrary.getPermissionsAsync(false, ['photo'])
+    .catch((error: unknown) => {
+      console.warn('Media library permission status is unavailable in this environment.', error);
+      return null;
+    });
+
+  return {
+    camera: cameraPermission,
+    mediaLibrary: mediaLibraryPermission,
+  };
+}
+
+export function hasRequiredCapturePermissions(permissions: Awaited<ReturnType<typeof getCapturePermissions>>) {
+  return permissions.camera.granted;
+}

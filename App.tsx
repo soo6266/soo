@@ -125,8 +125,13 @@ import {
   savePhotoRecord,
   type PhotoRecord,
 } from './src/storage/photos';
-import { requestCapturePermissions } from './src/storage/permissions';
+import {
+  getCapturePermissions,
+  hasRequiredCapturePermissions,
+  requestCapturePermissions,
+} from './src/storage/permissions';
 import { loadSelectedSiteName, loadSiteNames, saveSelectedSiteName } from './src/storage/sites';
+import { loadAppSetting, saveAppSetting } from './src/storage/settings';
 
 const BOARD_WIDTH = 360;
 const BOARD_HEIGHT = 800;
@@ -495,6 +500,19 @@ const NOTICE_HOME_BUTTON_LABEL = '홈으로';
 const NOTICE_WEBVIEW_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM;
 const NOTICE_WEBVIEW_BOTTOM = BOARD_SELECT_HOME_DIVIDER_Y;
 const NOTICE_WEBVIEW_ERROR_MESSAGE = '안내사항을 불러오지 못했습니다. 인터넷연결을 확인해 주세요';
+const PERMISSION_INTRO_SETTING_KEY = 'permission_intro_shown';
+const PERMISSION_INTRO_MESSAGE = [
+  '사진 촬영과 저장을 위해 권한이 필요합니다.',
+  '',
+  '- 카메라 권한',
+  '- 사진/미디어 접근 권한',
+  '- 파일 저장 권한',
+  '- 갤러리 저장 권한',
+  '',
+  '권한을 허용하지 않으면 촬영, 앨범, 저장 기능이 제한될 수 있습니다.',
+].join('\n');
+const PERMISSION_REQUIRED_MESSAGE = '카메라 권한이 필요합니다. 사진/미디어 권한은 갤러리 저장과 앨범 기능에서 필요할 수 있습니다.';
+const MODOO_ALBUM_REQUIRED_MESSAGE = '갤러리 modoo 폴더를 생성하거나 사용할 수 없습니다. 사진/미디어 권한 설정을 확인해 주세요.';
 const SITE_SELECT_FILTER_BUTTON = {
   x: 20,
   y: BOARD_SELECT_TITLE_AREA_BOTTOM + 10,
@@ -2349,6 +2367,7 @@ export default function App() {
   const [noticeWebViewLoaded, setNoticeWebViewLoaded] = useState(false);
   const [noticeWebViewFailed, setNoticeWebViewFailed] = useState(false);
   const [inputValue, setInputValue] = useState('');
+  const permissionIntroHandled = useRef(false);
   const cameraRef = useRef<CameraView>(null);
   const photoCompositeRef = useRef<View>(null);
   const albumThumbRefs = useRef<Record<string, View | null>>({});
@@ -2409,6 +2428,17 @@ export default function App() {
   }, [activeScreen]);
 
   useEffect(() => {
+    if (activeScreen === 'loading') {
+      return;
+    }
+
+    void showInitialPermissionIntroIfNeeded()
+      .catch((error: unknown) => {
+        console.error('Failed to show initial permission intro.', error);
+      });
+  }, [activeScreen]);
+
+  useEffect(() => {
     let isMounted = true;
 
     loadSelectedSiteName()
@@ -2435,6 +2465,55 @@ export default function App() {
     width: pressableWidth * scaleValue,
     height: pressableHeight * scaleValue,
   });
+  const requestPermissionsWithIntro = async () => {
+    const permissions = await requestCapturePermissions();
+    return permissions.camera.granted && Boolean(permissions.mediaLibrary?.granted);
+  };
+  const showPermissionRequiredAlert = () => {
+    Alert.alert('권한 설정 필요', PERMISSION_REQUIRED_MESSAGE);
+  };
+  const ensureCapturePermissions = async () => {
+    const permissions = await getCapturePermissions();
+
+    if (hasRequiredCapturePermissions(permissions)) {
+      return true;
+    }
+
+    showPermissionRequiredAlert();
+    return false;
+  };
+  const showInitialPermissionIntroIfNeeded = async () => {
+    if (permissionIntroHandled.current) {
+      return;
+    }
+
+    permissionIntroHandled.current = true;
+    const introShown = await loadAppSetting(PERMISSION_INTRO_SETTING_KEY);
+    const permissions = await getCapturePermissions();
+
+    if (introShown === 'true' && hasRequiredCapturePermissions(permissions)) {
+      return;
+    }
+
+    Alert.alert('권한 안내', PERMISSION_INTRO_MESSAGE, [
+      {
+        text: '확인',
+        onPress: () => {
+          void requestPermissionsWithIntro()
+            .then((granted) => {
+              if (!granted) {
+                showPermissionRequiredAlert();
+              }
+              return saveAppSetting(PERMISSION_INTRO_SETTING_KEY, 'true');
+            })
+            .catch((error: unknown) => {
+              console.error('Failed to request initial permissions.', error);
+              showPermissionRequiredAlert();
+            });
+        },
+      },
+    ]);
+  };
   const heroBackgroundAnimatedStyle = useAnimatedStyle(() => ({
     opacity: heroBackgroundOpacity.value,
   }));
@@ -2878,18 +2957,44 @@ export default function App() {
     setActiveScreen(lastDocumentScreen);
   };
   const openScreenFromDocument = (screenKey: ActiveScreenKey) => {
-    saveSelectedInputValue(inputValue, false);
-    Keyboard.dismiss();
-    if (activeDocumentScreen) {
-      setLastDocumentScreen(activeDocumentScreen);
-    }
-    setActiveScreen(screenKey);
+    void (async () => {
+      if (screenKey === 'album') {
+        const hasPermissions = await ensureCapturePermissions();
+        if (!hasPermissions) {
+          return;
+        }
+      }
+
+      saveSelectedInputValue(inputValue, false);
+      Keyboard.dismiss();
+      if (activeDocumentScreen) {
+        setLastDocumentScreen(activeDocumentScreen);
+      }
+      setActiveScreen(screenKey);
+    })();
   };
   const openPhotoScreen = (screenKey: DocumentScreenKey) => {
-    saveSelectedInputValue(inputValue, false);
-    Keyboard.dismiss();
-    setLastDocumentScreen(screenKey);
-    setActiveScreen(PHOTO_SCREEN_BY_DOCUMENT[screenKey]);
+    void (async () => {
+      const hasPermissions = await ensureCapturePermissions();
+      if (!hasPermissions) {
+        return;
+      }
+
+      saveSelectedInputValue(inputValue, false);
+      Keyboard.dismiss();
+      setLastDocumentScreen(screenKey);
+      setActiveScreen(PHOTO_SCREEN_BY_DOCUMENT[screenKey]);
+    })();
+  };
+  const openAlbumScreen = () => {
+    void (async () => {
+      const hasPermissions = await ensureCapturePermissions();
+      if (!hasPermissions) {
+        return;
+      }
+
+      setActiveScreen('album');
+    })();
   };
   const getAdjacentDocumentScreen = (screenKey: DocumentScreenKey, direction: 'previous' | 'next') => {
     const currentIndex = DOCUMENT_SWIPE_SCREENS.indexOf(screenKey);
@@ -3018,6 +3123,11 @@ export default function App() {
       return;
     }
 
+    const hasPermissions = await ensureCapturePermissions();
+    if (!hasPermissions) {
+      return;
+    }
+
     const boardKey = DOCUMENT_SCREEN_BY_PHOTO[photoScreenKey];
     setIsCapturingPhoto(true);
     setCapturedCameraPhotoUri(null);
@@ -3069,6 +3179,7 @@ export default function App() {
       } catch (mediaLibraryError: unknown) {
         savedToDeviceLibrary = false;
         console.warn('Saved photo internally, but could not save it to the device library.', mediaLibraryError);
+        Alert.alert('권한 설정 필요', MODOO_ALBUM_REQUIRED_MESSAGE);
       }
 
       await savePhotoRecord({
@@ -4042,7 +4153,7 @@ export default function App() {
             ))}
 
             {appShareButton ? (
-              <G onPress={() => setActiveScreen('album')}>
+              <G onPress={openAlbumScreen}>
                 <CapsuleRect x={appShareButton.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
@@ -4074,7 +4185,7 @@ export default function App() {
           {appShareButton ? (
             <Pressable
               style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
-              onPress={() => setActiveScreen('album')}
+              onPress={openAlbumScreen}
             >
               <View style={styles.touchTarget} />
             </Pressable>
