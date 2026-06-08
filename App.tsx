@@ -528,7 +528,7 @@ const RECENT_RECORD_CAPSULE_X = 10;
 const RECENT_RECORD_CAPSULE_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM + 20;
 const RECENT_RECORD_CAPSULE_HEIGHT = 30;
 const RECENT_RECORD_CAPSULE_MIN_WIDTH = 100;
-const RECENT_RECORD_CAPSULE_PADDING_X = 5;
+const RECENT_RECORD_CAPSULE_PADDING_X = 10;
 const RECENT_RECORD_CAPSULE_TEXT_WIDTH_FACTOR = 12;
 const RECENT_RECORD_CAPSULE_GAP = 10;
 const RECENT_RECORD_CAPSULE_ROW_GAP = 10;
@@ -941,7 +941,7 @@ function sanitizeUnsignedDecimalInput(value: string, decimalPlaces?: number) {
   return sanitizeSignedDecimalInput(value.replace(/-/g, ''), decimalPlaces).replace(/-/g, '');
 }
 
-function sanitizeDocumentInputValue(fieldKey: BoardFieldKey, value: string) {
+function sanitizeDocumentInputValue(screenKey: DocumentScreenKey, fieldKey: BoardFieldKey, value: string) {
   if (fieldKey === 'count' || fieldKey === 'slump') {
     return value.replace(/\D/g, '').slice(0, 3);
   }
@@ -965,6 +965,10 @@ function sanitizeDocumentInputValue(fieldKey: BoardFieldKey, value: string) {
   }
 
   if (fieldKey === 'spec') {
+    if (screenKey === 'columnRebar' || screenKey === 'beamRebar') {
+      return value.replace(/[A-WYZa-wyzㄱ-ㅎㅏ-ㅣ가-힣]/g, '');
+    }
+
     return value.replace(/[^0-9.-]/g, '');
   }
 
@@ -972,7 +976,7 @@ function sanitizeDocumentInputValue(fieldKey: BoardFieldKey, value: string) {
 }
 
 function getDocumentInputKeyboardType(fieldKey: BoardFieldKey) {
-  return isNumericInputField(fieldKey) ? 'numeric' : 'default';
+  return 'default' as const;
 }
 
 function allowsMinusInput(fieldKey: BoardFieldKey) {
@@ -1074,7 +1078,25 @@ function estimateRecentRecordCapsuleWidth(label: string) {
   );
 }
 
-function getRecentRecordCapsuleFontSize(label: string, width: number) {
+function getRecentRecordCapsuleWidth(record: RecentRecord, label: string) {
+  if (
+    record.fieldKey === 'spec'
+    && ['quality', 'columnRebar', 'beamRebar'].includes(record.boardKey)
+  ) {
+    return RECENT_RECORD_CAPSULE_MIN_WIDTH;
+  }
+
+  return estimateRecentRecordCapsuleWidth(label);
+}
+
+function isFixedSpecRecentRecord(record: RecentRecord) {
+  return (
+    record.fieldKey === 'spec'
+    && ['quality', 'columnRebar', 'beamRebar'].includes(record.boardKey)
+  );
+}
+
+function getAutoCapsuleFontSize(label: string, width: number) {
   const usableWidth = Math.max(width - RECENT_RECORD_CAPSULE_PADDING_X * 2, 1);
   const estimatedTextWidth = label.length * RECENT_RECORD_CAPSULE_TEXT_WIDTH_FACTOR;
 
@@ -1083,6 +1105,14 @@ function getRecentRecordCapsuleFontSize(label: string, width: number) {
   }
 
   return Math.max(10, Math.floor((14 * usableWidth) / estimatedTextWidth));
+}
+
+function getRecentRecordCapsuleFontSize(record: RecentRecord, label: string, width: number) {
+  if (isFixedSpecRecentRecord(record)) {
+    return 14;
+  }
+
+  return getAutoCapsuleFontSize(label, width);
 }
 
 function layoutSiteNameCapsules(siteNames: string[]) {
@@ -1185,7 +1215,7 @@ function layoutRecentRecordCapsules(records: RecentRecord[], fieldKey: BoardFiel
     width: number;
   }>>((items, record) => {
     const label = getRecentRecordDisplayLabel(record, fieldKey);
-    const width = estimateRecentRecordCapsuleWidth(label);
+    const width = getRecentRecordCapsuleWidth(record, label);
 
     if (x + width > BOARD_WIDTH - RECENT_RECORD_CAPSULE_X) {
       x = RECENT_RECORD_CAPSULE_X;
@@ -3549,7 +3579,7 @@ export default function App() {
     fieldKey: BoardFieldKey,
     value: string,
   ) => {
-    const nextValue = sanitizeDocumentInputValue(fieldKey, value).trim();
+    const nextValue = sanitizeDocumentInputValue(screenKey, fieldKey, value).trim();
 
     setDraftValuesByScreen((previous) => ({
       ...previous,
@@ -3652,7 +3682,7 @@ export default function App() {
     }
 
     const { screenKey, fieldKey } = selectedInputField;
-    const nextValue = sanitizeDocumentInputValue(fieldKey, value);
+    const nextValue = sanitizeDocumentInputValue(screenKey, fieldKey, value);
     setReplaceInputOnNextKey(false);
     setInputValue(nextValue);
     setDraftValuesByScreen((previous) => ({
@@ -4144,7 +4174,7 @@ export default function App() {
                   x={item.x + item.width / 2}
                   y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
                   fill="#000000"
-                  fontSize={getRecentRecordCapsuleFontSize(item.siteName, item.width)}
+                  fontSize={getAutoCapsuleFontSize(item.siteName, item.width)}
                   textAnchor="middle"
                   alignmentBaseline="central">
                   {item.siteName}
@@ -4334,7 +4364,7 @@ export default function App() {
                     x={item.x + item.width / 2}
                     y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
                     fill="#000000"
-                    fontSize={getRecentRecordCapsuleFontSize(item.label, item.width)}
+                    fontSize={getRecentRecordCapsuleFontSize(item.record, item.label, item.width)}
                     textAnchor="middle"
                     alignmentBaseline="central">
                     {item.label}
@@ -5798,7 +5828,6 @@ export default function App() {
           ));
           const target = inputTargets[targetIndex];
           const hasNextTarget = targetIndex >= 0 && targetIndex < inputTargets.length - 1;
-          const isNumericField = isNumericInputField(selectedInputField.fieldKey);
           const tableText = getDocumentTableTexts(documentScreen.title, activeDocumentScreen).find((text) => (
             getTableTextFieldKey(activeDocumentScreen, text.key) === selectedInputField.fieldKey
           ));
@@ -5825,7 +5854,7 @@ export default function App() {
                 autoFocus
                 selectTextOnFocus
                 keyboardType={getDocumentInputKeyboardType(selectedInputField.fieldKey)}
-                showSoftInputOnFocus={!isNumericField}
+                showSoftInputOnFocus
                 returnKeyType={hasNextTarget ? 'next' : 'done'}
                 blurOnSubmit={false}
                 onSubmitEditing={moveToNextDocumentInputField}
@@ -5840,54 +5869,6 @@ export default function App() {
                 ]}
               />
             </>
-          );
-        })() : null}
-        {selectedInputField?.screenKey === activeDocumentScreen && isNumericInputField(selectedInputField.fieldKey) ? (() => {
-          const inputTargets = DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen];
-          const targetIndex = inputTargets.findIndex((inputTarget) => (
-            inputTarget.fieldKey === selectedInputField.fieldKey
-          ));
-          const hasNextTarget = targetIndex >= 0 && targetIndex < inputTargets.length - 1;
-          const minusEnabled = allowsMinusInput(selectedInputField.fieldKey);
-          const rows = [
-            ['7', '8', '9'],
-            ['4', '5', '6'],
-            ['1', '2', '3'],
-            ['minus', '0', 'dot'],
-          ];
-
-          return (
-            <View style={[styles.numericKeypadOverlay, boardPressableStyle(20, 505, 320, 250, qualityScale)]}>
-              {rows.map((row, rowIndex) => (
-                <View key={`numeric-key-row-${rowIndex}`} style={styles.numericKeypadRow}>
-                  {row.map((key) => {
-                    const disabled = key === 'minus' && !minusEnabled;
-                    const label = key === 'minus' ? '-' : key === 'dot' ? '.' : key;
-
-                    return (
-                      <Pressable
-                        key={`numeric-key-${key}`}
-                        disabled={disabled}
-                        style={[styles.numericKeypadButton, disabled ? styles.numericKeypadButtonDisabled : null]}
-                        onPress={() => pressNumericKey(key)}
-                      >
-                        <Text style={[styles.numericKeypadButtonText, disabled ? styles.numericKeypadButtonTextDisabled : null]}>
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ))}
-              <View style={styles.numericKeypadRow}>
-                <Pressable style={styles.numericKeypadButton} onPress={() => pressNumericKey('backspace')}>
-                  <Text style={styles.numericKeypadButtonText}>삭제</Text>
-                </Pressable>
-                <Pressable style={styles.numericKeypadWideButton} onPress={moveToNextDocumentInputField}>
-                  <Text style={styles.numericKeypadButtonText}>{hasNextTarget ? '다음' : '완료'}</Text>
-                </Pressable>
-              </View>
-            </View>
           );
         })() : null}
         {calendarScreen === activeDocumentScreen ? (() => {
