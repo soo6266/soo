@@ -1777,6 +1777,7 @@ function DocumentHomeButtonRect({
   height,
   radius,
   variant,
+  screenKey,
 }: {
   x: number;
   y: number;
@@ -1784,7 +1785,10 @@ function DocumentHomeButtonRect({
   height: number;
   radius?: number;
   variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol';
+  screenKey?: DocumentScreenKey;
 }) {
+  const isQualityLight = screenKey === 'quality';
+
   if (variant === 'share') {
     return (
       <Rect
@@ -1795,8 +1799,8 @@ function DocumentHomeButtonRect({
         rx={radius ?? height / 2}
         ry={radius ?? height / 2}
         fill="#FFFFFF"
-        fillOpacity={0.5}
-        stroke="#000000"
+        fillOpacity={isQualityLight ? 0.92 : 0.5}
+        stroke={isQualityLight ? '#C7CDD4' : '#000000'}
         strokeWidth={1}
       />
     );
@@ -1811,8 +1815,8 @@ function DocumentHomeButtonRect({
         height={height}
         rx={radius ?? height / 2}
         ry={radius ?? height / 2}
-        fill="none"
-        stroke="#000000"
+        fill={isQualityLight ? '#FFFFFF' : 'none'}
+        stroke={isQualityLight ? '#C7CDD4' : '#000000'}
         strokeWidth={1}
       />
     );
@@ -1826,14 +1830,34 @@ function DocumentHomeButtonRect({
       height={height}
       rx={variant === 'camera' ? 15 : (radius ?? height / 2)}
       ry={variant === 'camera' ? 15 : (radius ?? height / 2)}
-      fill={variant === 'camera' ? '#F6F2ED' : 'none'}
-      stroke={variant === 'camera' ? '#F6F2ED' : '#FFFFFF'}
+      fill={variant === 'camera' ? (isQualityLight ? '#1F4E79' : '#F6F2ED') : (isQualityLight ? '#FFFFFF' : 'none')}
+      stroke={variant === 'camera' ? (isQualityLight ? '#1F4E79' : '#F6F2ED') : (isQualityLight ? '#C7CDD4' : '#FFFFFF')}
       strokeWidth={variant === 'camera' ? 1 : 2}
     />
   );
 }
 
-function HomeTopSectionFrame() {
+function getDocumentHomeBackgroundColor(screenKey?: DocumentScreenKey) {
+  return screenKey === 'quality' ? '#F2F3F5' : '#000000';
+}
+
+function getHomeTopSectionFill(screenKey?: DocumentScreenKey) {
+  return screenKey === 'quality' ? '#FFFFFF' : '#F6F2ED';
+}
+
+function getHomeTopSectionStroke(screenKey?: DocumentScreenKey) {
+  return screenKey === 'quality' ? '#D8DEE6' : '#000000';
+}
+
+function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol') {
+  if (screenKey !== 'quality') {
+    return variant === 'outline' ? '#FFFFFF' : '#000000';
+  }
+
+  return variant === 'camera' ? '#FFFFFF' : '#111111';
+}
+
+function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
   const radius = HOME_TOP_SECTION_RADIUS;
   const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
   const top = TITLE_AREA_TOP;
@@ -1850,7 +1874,7 @@ function HomeTopSectionFrame() {
           `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
           'Z',
         ].join(' ')}
-        fill="#F6F2ED"
+        fill={getHomeTopSectionFill(screenKey)}
         stroke="none"
       />
       <Path
@@ -1868,7 +1892,7 @@ function HomeTopSectionFrame() {
           `V ${AD_AREA_TOP}`,
         ].join(' ')}
         fill="none"
-        stroke="#000000"
+        stroke={getHomeTopSectionStroke(screenKey)}
         strokeWidth={1}
       />
     </G>
@@ -5437,8 +5461,8 @@ export default function App() {
         height="100%"
         viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
         preserveAspectRatio="xMidYMid meet">
-        <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
-        <HomeTopSectionFrame />
+        <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={getDocumentHomeBackgroundColor(screenKey)} />
+        <HomeTopSectionFrame screenKey={screenKey} />
         <AdArea labelX={2} />
 
         {screen.polylines.map((polyline, index) => {
@@ -5553,7 +5577,7 @@ export default function App() {
             rx={5}
             ry={5}
             fill="none"
-            stroke="#FFFFFF"
+            stroke={screenKey === 'quality' ? '#D5E3F5' : '#FFFFFF'}
             strokeWidth={2}
           />
 
@@ -5609,16 +5633,16 @@ export default function App() {
 
         {PRIMARY_ACTION_BUTTONS.map((button) => (
           <G key={`${keyPrefix}-primary-action-${button.key}`}>
-            <DocumentHomeButtonRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} variant="camera" />
-            <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+            <DocumentHomeButtonRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} variant="camera" screenKey={screenKey} />
+            <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill={getDocumentButtonTextFill(screenKey, 'camera')} fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
               {button.label}
             </SvgText>
           </G>
         ))}
 
         <G key={`${keyPrefix}-recent-action`}>
-          <DocumentHomeButtonRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="recent" />
-          <SvgText x={HOME_RECENT_BUTTON.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={DOCUMENT_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+          <DocumentHomeButtonRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="recent" screenKey={screenKey} />
+          <SvgText x={HOME_RECENT_BUTTON.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={DOCUMENT_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill={getDocumentButtonTextFill(screenKey, 'recent')} fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
             {HOME_RECENT_BUTTON.label}
           </SvgText>
         </G>
@@ -5635,16 +5659,16 @@ export default function App() {
           : null}
 
         <G>
-          <DocumentHomeButtonRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} variant="share" />
-          <SvgText x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2} y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+          <DocumentHomeButtonRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} variant="share" screenKey={screenKey} />
+          <SvgText x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2} y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2} fill={getDocumentButtonTextFill(screenKey, 'share')} fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
             {SHARE_BUTTON_LABEL}
           </SvgText>
         </G>
 
         {HOME_SIDE_ACTION_BUTTONS.map((button) => (
           <G key={`${keyPrefix}-side-action-${button.key}`}>
-            <DocumentHomeButtonRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} variant="outline" />
-            <SvgText x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2} y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2} fill="#FFFFFF" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+            <DocumentHomeButtonRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} variant="outline" screenKey={screenKey} />
+            <SvgText x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2} y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2} fill={getDocumentButtonTextFill(screenKey, 'outline')} fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
               {button.label}
             </SvgText>
           </G>
@@ -5655,7 +5679,11 @@ export default function App() {
 
   if (documentScreen && activeDocumentScreen) {
     return (
-      <View style={[styles.qualityScreen, styles.documentHomeScreen]}>
+      <View style={[
+        styles.qualityScreen,
+        styles.documentHomeScreen,
+        activeDocumentScreen === 'quality' ? styles.qualityLightScreen : null,
+      ]}>
         <StatusBar hidden />
         <Animated.View
           style={{
@@ -5684,8 +5712,8 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
-            <HomeTopSectionFrame />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={getDocumentHomeBackgroundColor(activeDocumentScreen)} />
+            <HomeTopSectionFrame screenKey={activeDocumentScreen} />
             <AdArea labelX={2} />
 
             {documentScreen.polylines.map((polyline, index) => {
@@ -5814,7 +5842,7 @@ export default function App() {
               rx={5}
               ry={5}
               fill="none"
-              stroke="#FFFFFF"
+              stroke={activeDocumentScreen === 'quality' ? '#D5E3F5' : '#FFFFFF'}
               strokeWidth={2}
             />
 
@@ -5904,11 +5932,11 @@ export default function App() {
 
             {PRIMARY_ACTION_BUTTONS.map((button) => (
               <G key={`primary-action-${button.key}`}>
-                <DocumentHomeButtonRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} variant="camera" />
+                <DocumentHomeButtonRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} variant="camera" screenKey={activeDocumentScreen} />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="#000000"
+                  fill={getDocumentButtonTextFill(activeDocumentScreen, 'camera')}
                   fontSize={16}
                   fontWeight="700"
                   textAnchor="middle"
@@ -5919,11 +5947,11 @@ export default function App() {
             ))}
 
             <G key="recent-action">
-              <DocumentHomeButtonRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="recent" />
+              <DocumentHomeButtonRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="recent" screenKey={activeDocumentScreen} />
               <SvgText
                 x={HOME_RECENT_BUTTON.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                 y={DOCUMENT_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                fill="#000000"
+                fill={getDocumentButtonTextFill(activeDocumentScreen, 'recent')}
                 fontSize={16}
                 fontWeight="400"
                 textAnchor="middle"
@@ -5951,11 +5979,11 @@ export default function App() {
               : null}
 
             <G>
-              <DocumentHomeButtonRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} variant="share" />
+              <DocumentHomeButtonRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} variant="share" screenKey={activeDocumentScreen} />
               <SvgText
                 x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
                 y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
-                fill="#000000"
+                fill={getDocumentButtonTextFill(activeDocumentScreen, 'share')}
                 fontSize={16}
                 fontWeight="400"
                 textAnchor="middle"
@@ -5966,11 +5994,11 @@ export default function App() {
 
             {HOME_SIDE_ACTION_BUTTONS.map((button) => (
               <G key={`side-action-${button.key}`}>
-                <DocumentHomeButtonRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} variant="outline" />
+                <DocumentHomeButtonRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} variant="outline" screenKey={activeDocumentScreen} />
                 <SvgText
                   x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2}
                   y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2}
-                  fill="#FFFFFF"
+                  fill={getDocumentButtonTextFill(activeDocumentScreen, 'outline')}
                   fontSize={16}
                   fontWeight="400"
                   textAnchor="middle"
@@ -6361,6 +6389,9 @@ const styles = StyleSheet.create({
   },
   documentHomeScreen: {
     backgroundColor: '#000000',
+  },
+  qualityLightScreen: {
+    backgroundColor: '#F2F3F5',
   },
   albumScreen: {
     backgroundColor: '#000000',
