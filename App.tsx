@@ -1790,7 +1790,13 @@ function DocumentHomeButtonRect({
   const isQualityPremiumDark = screenKey === 'quality';
 
   if (isQualityPremiumDark) {
-    const buttonRadius = variant === 'camera' ? 18 : 4;
+    if (variant === 'camera') {
+      return (
+        <G>
+          <Rect x={x - 2} y={y - 4} width={width + 4} height={height + 8} rx={4} ry={4} fill="#111111" />
+        </G>
+      );
+    }
 
     if (variant === 'share') {
       return (
@@ -1801,7 +1807,7 @@ function DocumentHomeButtonRect({
           height={height}
           rx={radius ?? height / 2}
           ry={radius ?? height / 2}
-          fill="#EFE4C8"
+          fill="#F2F4F2"
           fillOpacity={0.5}
           stroke="#111111"
           strokeWidth={1.2}
@@ -1809,37 +1815,15 @@ function DocumentHomeButtonRect({
       );
     }
 
-    if (variant === 'recent') {
+    if (variant === 'recent' || variant === 'outline') {
       return (
         <G>
-          <Line x1={x + 12} y1={y + height - 4} x2={x + width - 12} y2={y + height - 4} stroke="#111111" strokeWidth={1.2} />
+          <Line x1={x + 4} y1={y + height - 4} x2={x + width - 4} y2={y + height - 4} stroke="#111111" strokeWidth={1.1} />
         </G>
       );
     }
 
-    if (variant === 'outline') {
-      return (
-        <G>
-          <Line x1={x + 8} y1={y + height - 5} x2={x + width - 8} y2={y + height - 5} stroke="#111111" strokeWidth={1} />
-        </G>
-      );
-    }
-
-    return (
-      <G>
-        <Rect
-          x={x}
-          y={y}
-          width={width}
-          height={height}
-          rx={buttonRadius}
-          ry={buttonRadius}
-          fill={variant === 'camera' ? '#111111' : 'none'}
-          stroke={variant === 'camera' ? '#111111' : '#111111'}
-          strokeWidth={variant === 'camera' ? 1 : 1.2}
-        />
-      </G>
-    );
+    return null;
   }
 
   if (variant === 'share') {
@@ -1924,7 +1908,7 @@ function DocumentHomeButtonRect({
 }
 
 function getDocumentHomeBackgroundColor(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#EFE4C8' : '#000000';
+  return screenKey === 'quality' ? '#F2F4F2' : '#000000';
 }
 
 function getHomeTopSectionFill(screenKey?: DocumentScreenKey) {
@@ -1940,7 +1924,7 @@ function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outli
     return variant === 'outline' ? '#FFFFFF' : '#000000';
   }
 
-  return variant === 'camera' ? '#EFE4C8' : '#111111';
+  return variant === 'camera' ? '#FFFFFF' : '#111111';
 }
 
 function DocumentHomeBackground({ screenKey }: { screenKey?: DocumentScreenKey }) {
@@ -1952,13 +1936,14 @@ function DocumentHomeBackground({ screenKey }: { screenKey?: DocumentScreenKey }
     <G>
       <Defs>
         <LinearGradient id="quality-bg-gradient" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#F4EAD0" stopOpacity="1" />
-          <Stop offset="0.55" stopColor="#EFE4C8" stopOpacity="1" />
-          <Stop offset="1" stopColor="#E4D7B9" stopOpacity="1" />
+          <Stop offset="0" stopColor="#F7F9F7" stopOpacity="1" />
+          <Stop offset="0.65" stopColor="#F2F4F2" stopOpacity="1" />
+          <Stop offset="1" stopColor="#E8EBE8" stopOpacity="1" />
         </LinearGradient>
       </Defs>
       <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#quality-bg-gradient)" />
-      <Path d="M 40 717 H 320" stroke="#111111" strokeWidth={1} strokeOpacity={0.55} />
+      <Path d="M 24 420 H 336" stroke="#111111" strokeWidth={1} strokeOpacity={0.72} />
+      <Path d="M 40 717 H 320" stroke="#111111" strokeWidth={1} strokeOpacity={0.72} />
     </G>
   );
 }
@@ -1982,8 +1967,8 @@ function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
       {screenKey === 'quality' ? (
         <Defs>
           <LinearGradient id="quality-top-gradient" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#F4EAD0" stopOpacity="0" />
-            <Stop offset="1" stopColor="#F4EAD0" stopOpacity="0" />
+            <Stop offset="0" stopColor="#F2F4F2" stopOpacity="0" />
+            <Stop offset="1" stopColor="#F2F4F2" stopOpacity="0" />
           </LinearGradient>
         </Defs>
       ) : null}
@@ -6516,7 +6501,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   qualityLightScreen: {
-    backgroundColor: '#07111F',
+    backgroundColor: '#F2F4F2',
   },
   albumScreen: {
     backgroundColor: '#000000',
