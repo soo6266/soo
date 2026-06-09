@@ -37,6 +37,7 @@ import Svg, {
   Image as SvgImage,
   LinearGradient,
   Line,
+  Path,
   Polygon,
   Rect,
   Stop,
@@ -149,35 +150,41 @@ const CAPSULE_FILL = `url(#${CAPSULE_FILL_GRADIENT_ID})`;
 const CAPSULE_STROKE = `url(#${CAPSULE_STROKE_GRADIENT_ID})`;
 const CAPSULE_STROKE_WIDTH = 3;
 const INPUT_TEXT_COLOR = '#B5C7C2';
-const TITLE_AREA_TOP = 30;
+const TITLE_AREA_TOP = 35;
 const TITLE_AREA_HEIGHT = 30;
 const TITLE_FONT_SIZE = 18;
 const TITLE_CENTER_Y = TITLE_AREA_TOP + TITLE_AREA_HEIGHT / 2;
 const AD_AREA_TOP = TITLE_AREA_TOP + TITLE_AREA_HEIGHT;
 const AD_AREA_HEIGHT = 60;
-const BOARD_NAME_AREA_TOP = AD_AREA_TOP + 60;
-const BOARD_NAME_AREA_HEIGHT = 30;
+const BOARD_NAME_AREA_TOP = AD_AREA_TOP + AD_AREA_HEIGHT;
+const BOARD_NAME_AREA_HEIGHT = 35;
 const BOARD_NAME_FONT_SIZE = 16;
-const BOARD_NAME_X = 20;
+const BOARD_NAME_X = 15;
 const BOARD_NAME_CENTER_Y = BOARD_NAME_AREA_TOP + BOARD_NAME_AREA_HEIGHT / 2;
+const BOARD_NAME_VISUAL_OFFSET_Y = 2;
 const ORIGINAL_AD_AREA_TOP = 49.571;
-const DOCUMENT_Y_OFFSET = AD_AREA_TOP - ORIGINAL_AD_AREA_TOP;
+const ORIGINAL_DOCUMENT_TABLE_TOP = 139.571;
+const DOCUMENT_Y_OFFSET = BOARD_NAME_AREA_TOP + BOARD_NAME_AREA_HEIGHT - ORIGINAL_DOCUMENT_TABLE_TOP;
 const DOCUMENT_TABLE_BOTTOM_Y = documentY(319.571);
+const HOME_TOP_SECTION_HEIGHT = 420;
+const HOME_TOP_SECTION_RADIUS = 50;
+const DOCUMENT_ACTION_BUTTON_TOP = DOCUMENT_TABLE_BOTTOM_Y + 15;
 const PRIMARY_ACTION_BUTTON_WIDTH = 90;
 const PRIMARY_ACTION_BUTTON_HEIGHT = 30;
-const PRIMARY_ACTION_BUTTON_TOP = DOCUMENT_TABLE_BOTTOM_Y + 10;
+const PRIMARY_ACTION_BUTTON_TOP = HOME_TOP_SECTION_HEIGHT + 15;
 const PRIMARY_ACTION_BUTTONS = [
-  { key: 'album', label: '앨범보기', x: 20 },
-  { key: 'camera', label: '사진찍기', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
-  { key: 'recent', label: '최근기록', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+  { key: 'camera', label: '\uC0AC\uC9C4\uCC0D\uAE30', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
 ];
-const SYMBOL_ACTION_BUTTON_TOP = PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT + 10;
+const HOME_RECENT_BUTTON = { key: 'recent', label: '\uCD5C\uADFC\uAE30\uB85D', x: BOARD_WIDTH - 15 - PRIMARY_ACTION_BUTTON_WIDTH };
+const SYMBOL_ACTION_BUTTON_TOP = DOCUMENT_ACTION_BUTTON_TOP;
 const SYMBOL_ACTION_BUTTONS = [
-  { key: 'save-symbol', label: '부호저장', x: 20 },
-  { key: 'symbol-list', label: '부호목록', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+  { key: 'save-symbol', label: '\uBD80\uD638\uC800\uC7A5', x: 15 },
+  { key: 'symbol-list', label: '\uBD80\uD638\uBAA9\uB85D', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
 ];
-const RECENT_IMAGE_AREA_TOP = DOCUMENT_TABLE_BOTTOM_Y + 90;
-const RECENT_IMAGE_AREA_HEIGHT = 270;
+const RECENT_IMAGE_AREA_TOP = PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT + 15;
+const RECENT_IMAGE_AREA_X = 15;
+const RECENT_IMAGE_AREA_WIDTH = 275;
+const RECENT_IMAGE_AREA_HEIGHT = 206;
 const DOCUMENT_SWIPE_COMMIT_RATIO = 0.18;
 const DOCUMENT_SWIPE_FLING_VELOCITY_DP_PER_SECOND = 550;
 const DOCUMENT_SWIPE_EDGE_RESISTANCE = 0.35;
@@ -194,16 +201,28 @@ const DOCUMENT_SWIPE_SCREENS: DocumentScreenKey[] = [
 ];
 const SHARE_BUTTON_WIDTH = 90;
 const SHARE_BUTTON_HEIGHT = 25;
-const SHARE_BUTTON_X = BOARD_WIDTH - 20 - SHARE_BUTTON_WIDTH;
-const SHARE_BUTTON_Y = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT - 20 - SHARE_BUTTON_HEIGHT;
-const SHARE_BUTTON_LABEL = '공유하기';
-const BOARD_TYPE_HINT_LABEL = '공종칸을 선택하면 보드판 종류를 선택할수 있습니다.';
-const BOARD_TYPE_HINT_Y = (PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT + RECENT_IMAGE_AREA_TOP) / 2;
+const SHARE_BUTTON_X = RECENT_IMAGE_AREA_X + RECENT_IMAGE_AREA_WIDTH - 15 - SHARE_BUTTON_WIDTH;
+const SHARE_BUTTON_Y = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT - 15 - SHARE_BUTTON_HEIGHT;
+const SHARE_BUTTON_LABEL = '\uACF5\uC720\uD558\uAE30';
+const BOARD_TYPE_HINT_LABEL = '\uACF5\uC885\uCE78\uC744 \uC120\uD0DD\uD558\uBA74 \uBCF4\uB4DC\uD310 \uC885\uB958\uB97C \uC120\uD0DD\uD560\uC218 \uC788\uC2B5\uB2C8\uB2E4.';
+const BOARD_TYPE_HINT_Y = HOME_TOP_SECTION_HEIGHT - 10;
 const FOOTER_ACTION_BUTTON_TOP = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT + 10;
 const FOOTER_ACTION_BUTTONS = [
-  { key: 'notice', label: '안내사항', x: 20 },
-  { key: 'app-share', label: '앱공유', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
-  { key: 'remove-ad', label: 'AD제거', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+  { key: 'notice', label: '\uC548\uB0B4\uC0AC\uD56D', x: 20 },
+  { key: 'app-share', label: '\uC571\uACF5\uC720', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
+  { key: 'remove-ad', label: 'AD\uC81C\uAC70', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
+];
+const HOME_SIDE_BUTTON_WIDTH = 45;
+const HOME_SIDE_BUTTON_HEIGHT = 35;
+const HOME_SIDE_BUTTON_RADIUS = 5;
+const HOME_SIDE_BUTTON_X = BOARD_WIDTH - 15 - HOME_SIDE_BUTTON_WIDTH;
+const HOME_SIDE_BUTTON_TOP = HOME_TOP_SECTION_HEIGHT + 60;
+const HOME_SIDE_BUTTON_GAP = 20;
+const HOME_SIDE_ACTION_BUTTONS = [
+  { key: 'album', label: '\uC568\uBC94', y: HOME_SIDE_BUTTON_TOP },
+  { key: 'notice', label: '\uBCF4\uC548', y: HOME_SIDE_BUTTON_TOP + HOME_SIDE_BUTTON_HEIGHT + HOME_SIDE_BUTTON_GAP },
+  { key: 'app-share', label: '\uACF5\uC720', y: HOME_SIDE_BUTTON_TOP + (HOME_SIDE_BUTTON_HEIGHT + HOME_SIDE_BUTTON_GAP) * 2 },
+  { key: 'remove-ad', label: 'AD', y: HOME_SIDE_BUTTON_TOP + (HOME_SIDE_BUTTON_HEIGHT + HOME_SIDE_BUTTON_GAP) * 3 },
 ];
 const KOREAN_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const WALL_REBAR_ROW_Y = [139.571, 169.571, 194.571, 219.571, 244.571, 269.571, 294.571, 319.571];
@@ -472,10 +491,16 @@ const BOARD_SELECT_TITLE_AREA_TOP = AD_AREA_TOP + AD_AREA_HEIGHT;
 const BOARD_SELECT_TITLE_AREA_HEIGHT = 50;
 const BOARD_SELECT_TITLE_AREA_BOTTOM = BOARD_SELECT_TITLE_AREA_TOP + BOARD_SELECT_TITLE_AREA_HEIGHT;
 const BOARD_SELECT_TITLE_CENTER_Y = BOARD_SELECT_TITLE_AREA_TOP + BOARD_SELECT_TITLE_AREA_HEIGHT / 2;
+const BOARD_PICKER_TITLE_AREA_TOP = AD_AREA_TOP + AD_AREA_HEIGHT;
+const BOARD_PICKER_TITLE_AREA_HEIGHT = 60;
+const BOARD_PICKER_TITLE_AREA_BOTTOM = BOARD_PICKER_TITLE_AREA_TOP + BOARD_PICKER_TITLE_AREA_HEIGHT;
+const BOARD_PICKER_TITLE_CENTER_Y = BOARD_PICKER_TITLE_AREA_TOP + BOARD_PICKER_TITLE_AREA_HEIGHT / 2;
+const BOARD_SELECT_SECTION_HEIGHT = 650;
+const BOARD_SELECT_SECTION_RADIUS = 50;
 const BOARD_SELECT_BUTTON_WIDTH = 200;
 const BOARD_SELECT_BUTTON_HEIGHT = 35;
 const BOARD_SELECT_BUTTON_X = (BOARD_WIDTH - BOARD_SELECT_BUTTON_WIDTH) / 2;
-const BOARD_SELECT_BUTTON_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM + 60;
+const BOARD_SELECT_BUTTON_TOP = BOARD_PICKER_TITLE_AREA_BOTTOM + 60;
 const BOARD_SELECT_BUTTON_GAP = 20;
 const BOARD_SELECT_BUTTONS = [
   '콘크리트 품질시험',
@@ -494,6 +519,7 @@ const BOARD_SELECT_SCREEN_KEYS: DocumentScreenKey[] = [
   'beamRebar',
 ];
 const BOARD_SELECT_HOME_DIVIDER_Y = FOOTER_ACTION_BUTTON_TOP - 10;
+const BOARD_SELECT_HOME_BUTTON_TOP = BOARD_SELECT_SECTION_HEIGHT + 35;
 const NOTICE_WEBVIEW_URL = 'https://sites.google.com/view/modoo-akon';
 const NOTICE_TITLE_LABEL = '개인정보보호 및 앱권한 등 안내사항';
 const NOTICE_HOME_BUTTON_LABEL = '홈으로';
@@ -515,8 +541,8 @@ const PERMISSION_REQUIRED_MESSAGE = '카메라 권한이 필요합니다. 사진
 const MODOO_ALBUM_REQUIRED_MESSAGE = '갤러리 modoo 폴더를 생성하거나 사용할 수 없습니다. 사진/미디어 권한 설정을 확인해 주세요.';
 const SITE_SELECT_FILTER_BUTTON = {
   x: 20,
-  y: BOARD_SELECT_TITLE_AREA_BOTTOM + 10,
-  width: 100,
+  y: BOARD_PICKER_TITLE_AREA_BOTTOM + 10,
+  width: 320,
   height: 30,
 };
 const SITE_SELECT_CAPSULE_GAP = 10;
@@ -524,6 +550,32 @@ const SITE_SELECT_CAPSULE_ROW_GAP = 10;
 const SITE_SELECT_CAPSULE_LEFT = 20;
 const SITE_SELECT_CAPSULE_RIGHT = BOARD_WIDTH - 20;
 const SITE_SELECT_CAPSULE_MAX_WIDTH = SITE_SELECT_CAPSULE_RIGHT - SITE_SELECT_CAPSULE_LEFT;
+const SITE_SELECT_LIST_TOP = BOARD_PICKER_TITLE_AREA_BOTTOM + 10;
+const SITE_SELECT_LIST_BOTTOM = BOARD_SELECT_SECTION_HEIGHT - 10;
+const SITE_SELECT_LIST_HEIGHT = SITE_SELECT_LIST_BOTTOM - SITE_SELECT_LIST_TOP;
+const SITE_SELECT_FIXED_CAPSULE_WIDTH = 320;
+const SITE_SELECT_FIXED_CAPSULE_HEIGHT = 30;
+const SITE_SELECT_FIXED_CAPSULE_X = (BOARD_WIDTH - SITE_SELECT_FIXED_CAPSULE_WIDTH) / 2;
+const RECENT_LIST_TOP = BOARD_PICKER_TITLE_AREA_BOTTOM + 10;
+const RECENT_LIST_BOTTOM = BOARD_SELECT_SECTION_HEIGHT - 10;
+const RECENT_LIST_HEIGHT = RECENT_LIST_BOTTOM - RECENT_LIST_TOP;
+const RECENT_LIST_CAPSULE_X = 20;
+const RECENT_LIST_CAPSULE_WIDTH = 260;
+const RECENT_LIST_DELETE_GAP = 10;
+const RECENT_LIST_DELETE_X = RECENT_LIST_CAPSULE_X + RECENT_LIST_CAPSULE_WIDTH + RECENT_LIST_DELETE_GAP;
+const RECENT_LIST_DELETE_WIDTH = 50;
+const RECENT_LIST_ROW_HEIGHT = 30;
+const RECENT_LIST_ROW_GAP = 10;
+const SYMBOL_LIST_TOP = BOARD_PICKER_TITLE_AREA_BOTTOM + 20;
+const SYMBOL_LIST_BOTTOM = BOARD_SELECT_SECTION_HEIGHT - 10;
+const SYMBOL_LIST_HEIGHT = SYMBOL_LIST_BOTTOM - SYMBOL_LIST_TOP;
+const SYMBOL_LIST_CAPSULE_X = 75;
+const SYMBOL_LIST_CAPSULE_WIDTH = 150;
+const SYMBOL_LIST_DELETE_GAP = 10;
+const SYMBOL_LIST_DELETE_X = SYMBOL_LIST_CAPSULE_X + SYMBOL_LIST_CAPSULE_WIDTH + SYMBOL_LIST_DELETE_GAP;
+const SYMBOL_LIST_DELETE_WIDTH = 50;
+const SYMBOL_LIST_ROW_HEIGHT = 30;
+const SYMBOL_LIST_ROW_GAP = 10;
 const RECENT_RECORD_CAPSULE_X = 10;
 const RECENT_RECORD_CAPSULE_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM + 20;
 const RECENT_RECORD_CAPSULE_HEIGHT = 30;
@@ -779,7 +831,7 @@ function documentPointY(y: number, layer: string, screenKey: DocumentScreenKey =
 
 function documentTextY(y: number, layer: string) {
   if (layer === '7' && y > 110) {
-    return BOARD_NAME_CENTER_Y;
+    return BOARD_NAME_CENTER_Y + BOARD_NAME_VISUAL_OFFSET_Y;
   }
 
   return layer === '5' ? TITLE_CENTER_Y : documentY(y);
@@ -1606,6 +1658,50 @@ function CapsuleRect({
         strokeWidth={CAPSULE_STROKE_WIDTH}
       />
     </>
+  );
+}
+
+function HomeTopSectionFrame() {
+  const radius = HOME_TOP_SECTION_RADIUS;
+  const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
+
+  return (
+    <Path
+      d={[
+        `M 0 0`,
+        `H ${BOARD_WIDTH}`,
+        `V ${bottomCurveTop}`,
+        `Q ${BOARD_WIDTH} ${HOME_TOP_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${HOME_TOP_SECTION_HEIGHT}`,
+        `H ${radius}`,
+        `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
+        'Z',
+      ].join(' ')}
+      fill="none"
+      stroke="#000000"
+      strokeWidth={1}
+    />
+  );
+}
+
+function BoardSelectSectionFrame() {
+  const radius = BOARD_SELECT_SECTION_RADIUS;
+  const bottomCurveTop = BOARD_SELECT_SECTION_HEIGHT - radius;
+
+  return (
+    <Path
+      d={[
+        `M 0 0`,
+        `H ${BOARD_WIDTH}`,
+        `V ${bottomCurveTop}`,
+        `Q ${BOARD_WIDTH} ${BOARD_SELECT_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${BOARD_SELECT_SECTION_HEIGHT}`,
+        `H ${radius}`,
+        `Q 0 ${BOARD_SELECT_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
+        'Z',
+      ].join(' ')}
+      fill="none"
+      stroke="#000000"
+      strokeWidth={1}
+    />
   );
 }
 
@@ -3819,6 +3915,15 @@ export default function App() {
       ],
     );
   };
+  const deleteRecentRecordImmediately = (recordId: number) => {
+    setRecentRecords((previous) => previous.filter((record) => record.id !== recordId));
+    setSelectedRecentRecordIds((previous) => previous.filter((selectedId) => selectedId !== recordId));
+
+    void deleteRecentRecords([recordId])
+      .catch((error: unknown) => {
+        console.error('Failed to delete recent record.', error);
+      });
+  };
   const saveCurrentSymbol = (screenKey: DocumentScreenKey) => {
     const values = draftValuesByScreen[screenKey] ?? {};
     const symbolName = values.symbol?.trim();
@@ -3904,6 +4009,15 @@ export default function App() {
         console.error('Failed to delete symbol records.', error);
       });
   };
+  const deleteSymbolRecordImmediately = (recordId: number) => {
+    setSymbolRecords((previous) => previous.filter((record) => record.id !== recordId));
+    setSelectedSymbolRecordIds((previous) => previous.filter((selectedId) => selectedId !== recordId));
+
+    void deleteSymbolRecords([recordId])
+      .catch((error: unknown) => {
+        console.error('Failed to delete symbol record.', error);
+      });
+  };
   const applySiteName = (siteName: string) => {
     setSelectedSiteName(siteName);
     setDraftValuesByScreen((previous) => ({
@@ -3935,15 +4049,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
-            <Rect
-              x={0}
-              y={0}
-              width={BOARD_WIDTH}
-              height={BOARD_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <BoardSelectSectionFrame />
             <Rect
               x={0}
               y={AD_AREA_TOP}
@@ -3953,23 +4059,15 @@ export default function App() {
               stroke="#000000"
               strokeWidth={1}
             />
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              stroke="#000000"
-              strokeWidth={1}
-            />
             <SvgText
               x={BOARD_WIDTH / 2}
-              y={BOARD_SELECT_TITLE_CENTER_Y}
+              y={BOARD_PICKER_TITLE_CENTER_Y}
               fill="#000000"
               fontSize={22}
               fontWeight="700"
               textAnchor="middle"
               alignmentBaseline="central">
-              보드판 선택
+              {'\uBCF4\uB4DC\uD310 \uC120\uD0DD'}
             </SvgText>
             <SvgText
               x={18.306}
@@ -4016,21 +4114,12 @@ export default function App() {
               );
             })}
 
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_HOME_DIVIDER_Y}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_HOME_DIVIDER_Y}
-              stroke="#000000"
-              strokeWidth={1}
-            />
-
             {appShareButton ? (
               <G onPress={goHome}>
-                <CapsuleRect x={appShareButton.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                <CapsuleRect x={appShareButton.x} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
-                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
                   fill="#000000"
                   fontSize={16}
                   fontWeight="700"
@@ -4060,7 +4149,7 @@ export default function App() {
           })}
           {appShareButton ? (
             <Pressable
-              style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              style={boardPressableStyle(appShareButton.x, BOARD_SELECT_HOME_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
               onPress={goHome}
             >
               <View style={styles.touchTarget} />
@@ -4072,8 +4161,7 @@ export default function App() {
   }
 
   if (activeScreen === 'siteSelect') {
-    const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
-    const siteNameCapsules = layoutSiteNameCapsules(siteNames);
+    const albumButtonX = (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2;
 
     return (
       <View style={styles.qualityScreen}>
@@ -4085,15 +4173,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
-            <Rect
-              x={0}
-              y={0}
-              width={BOARD_WIDTH}
-              height={BOARD_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <BoardSelectSectionFrame />
             <Rect
               x={0}
               y={AD_AREA_TOP}
@@ -4103,23 +4183,15 @@ export default function App() {
               stroke="#000000"
               strokeWidth={1}
             />
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              stroke="#000000"
-              strokeWidth={1}
-            />
             <SvgText
               x={BOARD_WIDTH / 2}
-              y={BOARD_SELECT_TITLE_CENTER_Y}
+              y={BOARD_PICKER_TITLE_CENTER_Y}
               fill="#000000"
               fontSize={22}
               fontWeight="700"
               textAnchor="middle"
               alignmentBaseline="central">
-              현장선택
+              {'\uD604\uC7A5\uC120\uD0DD'}
             </SvgText>
             <SvgText
               x={18.306}
@@ -4128,7 +4200,7 @@ export default function App() {
               fontSize={7.86}
               textAnchor="start"
               alignmentBaseline="central">
-              [광고영역 PLaceholder]
+              [???? PLaceholder]
             </SvgText>
             <SvgText
               x={18.306}
@@ -4139,94 +4211,88 @@ export default function App() {
               alignmentBaseline="central">
               Admob banner
             </SvgText>
-            <G>
-              <CapsuleRect x={SITE_SELECT_FILTER_BUTTON.x} y={SITE_SELECT_FILTER_BUTTON.y} width={SITE_SELECT_FILTER_BUTTON.width} height={SITE_SELECT_FILTER_BUTTON.height} radius={SITE_SELECT_FILTER_BUTTON.height / 2} />
+            <G onPress={openAlbumScreen}>
+              <CapsuleRect x={albumButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
               <SvgText
-                x={SITE_SELECT_FILTER_BUTTON.x + SITE_SELECT_FILTER_BUTTON.width / 2}
-                y={SITE_SELECT_FILTER_BUTTON.y + SITE_SELECT_FILTER_BUTTON.height / 2}
+                x={albumButtonX + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
                 fill="#000000"
                 fontSize={16}
                 fontWeight="700"
                 textAnchor="middle"
                 alignmentBaseline="central">
-                전체보기
+                {'\uC568\uBC94'}
               </SvgText>
             </G>
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_HOME_DIVIDER_Y}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_HOME_DIVIDER_Y}
-              stroke="#000000"
-              strokeWidth={1}
-            />
-
-            {siteNameCapsules.map((item) => (
-              <G key={`site-name-row-${item.siteName}`} onPress={() => applySiteName(item.siteName)}>
-                <CapsuleRect
-                  x={item.x}
-                  y={item.y}
-                  width={item.width}
-                  height={RECENT_RECORD_CAPSULE_HEIGHT}
-                  radius={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                />
-                <SvgText
-                  x={item.x + item.width / 2}
-                  y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                  fill="#000000"
-                  fontSize={getAutoCapsuleFontSize(item.siteName, item.width)}
-                  textAnchor="middle"
-                  alignmentBaseline="central">
-                  {item.siteName}
-                </SvgText>
-              </G>
-            ))}
-
-            {appShareButton ? (
-              <G onPress={openAlbumScreen}>
-                <CapsuleRect x={appShareButton.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
-                <SvgText
-                  x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
-                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="#000000"
-                  fontSize={16}
-                  fontWeight="700"
-                  textAnchor="middle"
-                  alignmentBaseline="central">
-                  앨범보기
-                </SvgText>
-              </G>
-            ) : null}
           </Svg>
+          <ScrollView
+            style={[
+              styles.siteSelectListScroll,
+              {
+                left: 0,
+                top: SITE_SELECT_LIST_TOP * qualityScale,
+                width: BOARD_WIDTH * qualityScale,
+                height: SITE_SELECT_LIST_HEIGHT * qualityScale,
+              },
+            ]}
+            contentContainerStyle={[
+              styles.siteSelectListContent,
+              { paddingBottom: SITE_SELECT_CAPSULE_ROW_GAP * qualityScale },
+            ]}
+            showsVerticalScrollIndicator={false}>
+            <Pressable
+              style={[
+                styles.siteSelectCapsulePressable,
+                {
+                  width: SITE_SELECT_FIXED_CAPSULE_WIDTH * qualityScale,
+                  height: SITE_SELECT_FIXED_CAPSULE_HEIGHT * qualityScale,
+                  marginBottom: SITE_SELECT_CAPSULE_ROW_GAP * qualityScale,
+                },
+              ]}
+              onPress={() => {
+                setSelectedSiteName(null);
+                openAlbumScreen();
+              }}>
+              <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
+                <CapsuleRect x={0} y={0} width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} />
+                <SvgText x={10} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="start" alignmentBaseline="central">
+                  {'\uC804\uCCB4\uBCF4\uAE30'}
+                </SvgText>
+              </Svg>
+            </Pressable>
+            {siteNames.map((siteName) => (
+              <Pressable
+                key={`site-name-pressable-${siteName}`}
+                style={[
+                  styles.siteSelectCapsulePressable,
+                  {
+                    width: SITE_SELECT_FIXED_CAPSULE_WIDTH * qualityScale,
+                    height: SITE_SELECT_FIXED_CAPSULE_HEIGHT * qualityScale,
+                    marginBottom: SITE_SELECT_CAPSULE_ROW_GAP * qualityScale,
+                  },
+                ]}
+                onPress={() => applySiteName(siteName)}>
+                <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
+                  <CapsuleRect x={0} y={0} width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} />
+                  <SvgText x={10} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="start" alignmentBaseline="central">
+                    {siteName}
+                  </SvgText>
+                </Svg>
+              </Pressable>
+            ))}
+          </ScrollView>
           <Pressable
-            style={boardPressableStyle(SITE_SELECT_FILTER_BUTTON.x, SITE_SELECT_FILTER_BUTTON.y, SITE_SELECT_FILTER_BUTTON.width, SITE_SELECT_FILTER_BUTTON.height, qualityScale)}
+            style={boardPressableStyle(albumButtonX, BOARD_SELECT_HOME_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+            onPress={openAlbumScreen}
           >
             <View style={styles.touchTarget} />
           </Pressable>
-          {siteNameCapsules.map((item) => (
-            <Pressable
-              key={`site-name-pressable-${item.siteName}`}
-              style={boardPressableStyle(item.x, item.y, item.width, RECENT_RECORD_CAPSULE_HEIGHT, qualityScale)}
-              onPress={() => applySiteName(item.siteName)}
-            >
-              <View style={styles.touchTarget} />
-            </Pressable>
-          ))}
-          {appShareButton ? (
-            <Pressable
-              style={boardPressableStyle(appShareButton.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
-              onPress={openAlbumScreen}
-            >
-              <View style={styles.touchTarget} />
-            </Pressable>
-          ) : null}
         </View>
       </View>
     );
   }
 
   if (activeScreen === 'recentRecords') {
-    const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
     const filteredRecentRecords = recentRecordsFieldKey
       ? recentRecords.filter((record) => record.fieldKey === recentRecordsFieldKey)
       : recentRecords;
@@ -4235,9 +4301,9 @@ export default function App() {
       lastDocumentScreen,
       recentRecordsFieldKey,
     );
-    const visibleRecentRecordItems = layoutRecentRecordCapsules(displayedRecentRecords, recentRecordsFieldKey);
     const recentTitleFieldName = recentRecordsFieldKey ? FIELD_LABELS[recentRecordsFieldKey] : '';
     const recentTitleBoardName = DOCUMENT_SCREENS[lastDocumentScreen].title;
+    const homeButtonX = (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2;
 
     return (
       <View style={styles.qualityScreen}>
@@ -4249,15 +4315,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
-            <Rect
-              x={0}
-              y={0}
-              width={BOARD_WIDTH}
-              height={BOARD_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <BoardSelectSectionFrame />
             <SvgText
               x={BOARD_WIDTH / 2}
               y={TITLE_CENTER_Y}
@@ -4266,7 +4324,7 @@ export default function App() {
               fontWeight="700"
               textAnchor="middle"
               alignmentBaseline="central">
-              최근기록
+              {'\uCD5C\uADFC\uAE30\uB85D'}
             </SvgText>
             <Rect
               x={0}
@@ -4277,17 +4335,9 @@ export default function App() {
               stroke="#000000"
               strokeWidth={1}
             />
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              stroke="#000000"
-              strokeWidth={1}
-            />
             <SvgText
               x={20}
-              y={BOARD_SELECT_TITLE_CENTER_Y}
+              y={BOARD_PICKER_TITLE_CENTER_Y}
               fill="#000000"
               fontSize={18}
               fontWeight="700"
@@ -4296,13 +4346,23 @@ export default function App() {
               {recentTitleFieldName}
             </SvgText>
             <SvgText
+              x={BOARD_WIDTH - 20}
+              y={BOARD_PICKER_TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={18}
+              fontWeight="700"
+              textAnchor="end"
+              alignmentBaseline="central">
+              {recentTitleBoardName}
+            </SvgText>
+            <SvgText
               x={18.306}
               y={documentY(66.305)}
               fill="#000000"
               fontSize={7.86}
               textAnchor="start"
               alignmentBaseline="central">
-              [광고영역 PLaceholder]
+              [???? PLaceholder]
             </SvgText>
             <SvgText
               x={18.306}
@@ -4313,139 +4373,95 @@ export default function App() {
               alignmentBaseline="central">
               Admob banner
             </SvgText>
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_HOME_DIVIDER_Y}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_HOME_DIVIDER_Y}
-              stroke="#000000"
-              strokeWidth={1}
-            />
-
-            {visibleRecentRecordItems.map((item) => {
-              const isSelected = selectedRecentRecordIds.includes(item.record.id);
+            <G onPress={goHome}>
+              <CapsuleRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+              <SvgText
+                x={homeButtonX + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="400"
+                textAnchor="middle"
+                alignmentBaseline="central">
+                {'\uD648'}
+              </SvgText>
+            </G>
+          </Svg>
+          <ScrollView
+            style={[
+              styles.recentRecordListScroll,
+              {
+                left: 0,
+                top: RECENT_LIST_TOP * qualityScale,
+                width: BOARD_WIDTH * qualityScale,
+                height: RECENT_LIST_HEIGHT * qualityScale,
+              },
+            ]}
+            contentContainerStyle={{ paddingBottom: RECENT_LIST_ROW_GAP * qualityScale }}
+            showsVerticalScrollIndicator={false}>
+            {displayedRecentRecords.map((record) => {
+              const label = getRecentRecordDisplayLabel(record, recentRecordsFieldKey);
 
               return (
-                <G
-                  key={`recent-record-row-${item.record.id}`}
-                  onPress={() => applyRecentRecord(item.record)}>
-                  <CapsuleRect
-                    x={item.x}
-                    y={item.y}
-                    width={item.width}
-                    height={RECENT_RECORD_CAPSULE_HEIGHT}
-                    radius={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                  />
-                  {isSelected ? (
-                    <Rect
-                      x={item.x}
-                      y={item.y}
-                      width={item.width}
-                      height={RECENT_RECORD_CAPSULE_HEIGHT}
-                      rx={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                      ry={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                      fill="#C6F35E"
-                      opacity={0.45}
-                    />
-                  ) : null}
-                  {isSelected ? (
-                    <Rect
-                      x={item.x}
-                      y={item.y}
-                      width={item.width}
-                      height={RECENT_RECORD_CAPSULE_HEIGHT}
-                      rx={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                      ry={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                      fill="#C6F35E"
-                      opacity={0.35}
-                    />
-                  ) : null}
-                  <SvgText
-                    x={item.x + item.width / 2}
-                    y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                    fill="#000000"
-                    fontSize={getRecentRecordCapsuleFontSize(item.record, item.label, item.width)}
-                    textAnchor="middle"
-                    alignmentBaseline="central">
-                    {item.label}
-                  </SvgText>
-                </G>
+                <View
+                  key={`recent-record-row-${record.id}`}
+                  style={[
+                    styles.recentRecordRow,
+                    {
+                      height: RECENT_LIST_ROW_HEIGHT * qualityScale,
+                      marginBottom: RECENT_LIST_ROW_GAP * qualityScale,
+                    },
+                  ]}>
+                  <Pressable
+                    style={{
+                      position: 'absolute',
+                      left: RECENT_LIST_CAPSULE_X * qualityScale,
+                      top: 0,
+                      width: RECENT_LIST_CAPSULE_WIDTH * qualityScale,
+                      height: RECENT_LIST_ROW_HEIGHT * qualityScale,
+                    }}
+                    onPress={() => applyRecentRecord(record)}>
+                    <Svg width="100%" height="100%" viewBox={`0 0 ${RECENT_LIST_CAPSULE_WIDTH} ${RECENT_LIST_ROW_HEIGHT}`}>
+                      <CapsuleRect x={0} y={0} width={RECENT_LIST_CAPSULE_WIDTH} height={RECENT_LIST_ROW_HEIGHT} radius={RECENT_LIST_ROW_HEIGHT / 2} />
+                      <SvgText x={10} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="start" alignmentBaseline="central">
+                        {label}
+                      </SvgText>
+                    </Svg>
+                  </Pressable>
+                  <Pressable
+                    style={{
+                      position: 'absolute',
+                      left: RECENT_LIST_DELETE_X * qualityScale,
+                      top: 0,
+                      width: RECENT_LIST_DELETE_WIDTH * qualityScale,
+                      height: RECENT_LIST_ROW_HEIGHT * qualityScale,
+                    }}
+                    onPress={() => deleteRecentRecordImmediately(record.id)}>
+                    <Svg width="100%" height="100%" viewBox={`0 0 ${RECENT_LIST_DELETE_WIDTH} ${RECENT_LIST_ROW_HEIGHT}`}>
+                      <CapsuleRect x={0} y={0} width={RECENT_LIST_DELETE_WIDTH} height={RECENT_LIST_ROW_HEIGHT} radius={RECENT_LIST_ROW_HEIGHT / 2} />
+                      <SvgText x={RECENT_LIST_DELETE_WIDTH / 2} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+                        {'\uC0AD\uC81C'}
+                      </SvgText>
+                    </Svg>
+                  </Pressable>
+                </View>
               );
             })}
-
-            {[
-              { key: 'select-mode', label: '선택모드', x: 20 },
-              { key: 'home', label: '홈', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
-              { key: 'delete-selected', label: '선택삭제', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
-            ].map((button) => (
-              <G
-                key={`recent-records-action-${button.key}`}
-                onPress={
-                  button.key === 'home'
-                    ? goHome
-                    : button.key === 'select-mode'
-                      ? toggleRecentRecordSelectionMode
-                      : deleteSelectedRecentRecords
-                }>
-                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
-                {button.key === 'select-mode' && recentRecordSelectionMode ? (
-                  <Rect
-                    x={button.x}
-                    y={FOOTER_ACTION_BUTTON_TOP}
-                    width={PRIMARY_ACTION_BUTTON_WIDTH}
-                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                    rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                    ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                    fill="#C6F35E"
-                    opacity={0.45}
-                  />
-                ) : null}
-                <SvgText
-                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
-                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="#000000"
-                  fontSize={16}
-                  fontWeight="700"
-                  textAnchor="middle"
-                  alignmentBaseline="central">
-                  {button.label}
-                </SvgText>
-              </G>
-            ))}
-          </Svg>
-          {visibleRecentRecordItems.map((item) => {
-            return (
-              <Pressable
-                key={`recent-record-pressable-${item.record.id}`}
-                style={boardPressableStyle(item.x, item.y, item.width, RECENT_RECORD_CAPSULE_HEIGHT, qualityScale)}
-                onPress={() => applyRecentRecord(item.record)}
-                onLongPress={() => enterRecentRecordSelectionMode(item.record.id)}
-              >
-                <View style={styles.touchTarget} />
-              </Pressable>
-            );
-          })}
-          {[
-            { key: 'select-mode', x: 20, onPress: toggleRecentRecordSelectionMode },
-            { key: 'home', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2, onPress: goHome },
-            { key: 'delete-selected', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH, onPress: deleteSelectedRecentRecords },
-          ].map((button) => (
-            <Pressable
-              key={`recent-record-action-pressable-${button.key}`}
-              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
-              onPress={button.onPress}
-            >
-              <View style={styles.touchTarget} />
-            </Pressable>
-          ))}
+          </ScrollView>
+          <Pressable
+            style={boardPressableStyle(homeButtonX, BOARD_SELECT_HOME_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+            onPress={goHome}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
         </View>
       </View>
     );
   }
 
   if (activeScreen === 'symbolList') {
-    const appShareButton = FOOTER_ACTION_BUTTONS.find((button) => button.key === 'app-share');
-    const visibleSymbolRecordItems = layoutSymbolRecordCapsules(symbolRecords);
+    const symbolTitleBoardName = DOCUMENT_SCREENS[lastDocumentScreen].title;
+    const homeButtonX = (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2;
 
     return (
       <View style={styles.qualityScreen}>
@@ -4457,15 +4473,17 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
-            <Rect
-              x={0}
-              y={0}
-              width={BOARD_WIDTH}
-              height={BOARD_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <BoardSelectSectionFrame />
+            <SvgText
+              x={BOARD_WIDTH / 2}
+              y={TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={18}
+              fontWeight="700"
+              textAnchor="middle"
+              alignmentBaseline="central">
+              {'\uBD80\uD638\uBAA9\uB85D'}
+            </SvgText>
             <Rect
               x={0}
               y={AD_AREA_TOP}
@@ -4475,23 +4493,25 @@ export default function App() {
               stroke="#000000"
               strokeWidth={1}
             />
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_TITLE_AREA_BOTTOM}
-              stroke="#000000"
-              strokeWidth={1}
-            />
             <SvgText
               x={20}
-              y={BOARD_SELECT_TITLE_CENTER_Y}
+              y={BOARD_PICKER_TITLE_CENTER_Y}
               fill="#000000"
               fontSize={18}
               fontWeight="700"
               textAnchor="start"
               alignmentBaseline="central">
-              부호목록
+              {'\uBD80\uD638\uBAA9\uB85D'}
+            </SvgText>
+            <SvgText
+              x={BOARD_WIDTH - 20}
+              y={BOARD_PICKER_TITLE_CENTER_Y}
+              fill="#000000"
+              fontSize={18}
+              fontWeight="700"
+              textAnchor="end"
+              alignmentBaseline="central">
+              {symbolTitleBoardName}
             </SvgText>
             <SvgText
               x={18.306}
@@ -4500,7 +4520,7 @@ export default function App() {
               fontSize={7.86}
               textAnchor="start"
               alignmentBaseline="central">
-              [광고영역 PLaceholder]
+              [???? PLaceholder]
             </SvgText>
             <SvgText
               x={18.306}
@@ -4511,118 +4531,83 @@ export default function App() {
               alignmentBaseline="central">
               Admob banner
             </SvgText>
-            <Line
-              x1={0}
-              y1={BOARD_SELECT_HOME_DIVIDER_Y}
-              x2={BOARD_WIDTH}
-              y2={BOARD_SELECT_HOME_DIVIDER_Y}
-              stroke="#000000"
-              strokeWidth={1}
-            />
-
-            {visibleSymbolRecordItems.map((item) => {
-              const isSelected = selectedSymbolRecordIds.includes(item.record.id);
-
-              return (
-                <G
-                  key={`symbol-record-row-${item.record.id}`}
-                  onPress={() => applySymbolRecord(item.record)}>
-                  <CapsuleRect
-                    x={item.x}
-                    y={item.y}
-                    width={item.width}
-                    height={RECENT_RECORD_CAPSULE_HEIGHT}
-                    radius={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                  />
-                  {isSelected ? (
-                    <Rect
-                      x={item.x}
-                      y={item.y}
-                      width={item.width}
-                      height={RECENT_RECORD_CAPSULE_HEIGHT}
-                      rx={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                      ry={RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                      fill="#C6F35E"
-                      opacity={0.45}
-                    />
-                  ) : null}
-                  <SvgText
-                    x={item.x + item.width / 2}
-                    y={item.y + RECENT_RECORD_CAPSULE_HEIGHT / 2}
-                    fill="#000000"
-                    fontSize={14}
-                    textAnchor="middle"
-                    alignmentBaseline="central">
-                    {item.label}
-                  </SvgText>
-                </G>
-              );
-            })}
-
-            {[
-              { key: 'select-mode', label: '선택모드', x: 20 },
-              { key: 'home', label: '홈', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
-              { key: 'delete-selected', label: '선택삭제', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
-            ].map((button) => (
-              <G
-                key={`symbol-list-action-${button.key}`}
-                onPress={
-                  button.key === 'home'
-                    ? goHome
-                    : button.key === 'select-mode'
-                      ? toggleSymbolRecordSelectionMode
-                      : deleteSelectedSymbolRecords
-                }>
-                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
-                {button.key === 'select-mode' && symbolRecordSelectionMode ? (
-                  <Rect
-                    x={button.x}
-                    y={FOOTER_ACTION_BUTTON_TOP}
-                    width={PRIMARY_ACTION_BUTTON_WIDTH}
-                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                    rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                    ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                    fill="#C6F35E"
-                    opacity={0.45}
-                  />
-                ) : null}
-                <SvgText
-                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
-                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                  fill="#000000"
-                  fontSize={16}
-                  fontWeight="700"
-                  textAnchor="middle"
-                  alignmentBaseline="central">
-                  {button.label}
-                </SvgText>
-              </G>
-            ))}
+            <G onPress={goHome}>
+              <CapsuleRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+              <SvgText
+                x={homeButtonX + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="400"
+                textAnchor="middle"
+                alignmentBaseline="central">
+                {'\uD648'}
+              </SvgText>
+            </G>
           </Svg>
-          {visibleSymbolRecordItems.map((item) => {
-            return (
-              <Pressable
-                key={`symbol-record-pressable-${item.record.id}`}
-                style={boardPressableStyle(item.x, item.y, item.width, RECENT_RECORD_CAPSULE_HEIGHT, qualityScale)}
-                onPress={() => applySymbolRecord(item.record)}
-              >
-                <View style={styles.touchTarget} />
-              </Pressable>
-            );
-          })}
-          {[
-            { key: 'select-mode', x: 20, onPress: toggleSymbolRecordSelectionMode },
-            { key: 'home', x: appShareButton?.x ?? (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2, onPress: goHome },
-            { key: 'delete-selected', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH, onPress: deleteSelectedSymbolRecords },
-          ].map((button) => (
-            <Pressable
-              key={`symbol-list-action-pressable-${button.key}`}
-              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
-              onPress={button.onPress}
-            >
-              <View style={styles.touchTarget} />
-            </Pressable>
-          ))}
+          <ScrollView
+            style={[
+              styles.symbolRecordListScroll,
+              {
+                left: 0,
+                top: SYMBOL_LIST_TOP * qualityScale,
+                width: BOARD_WIDTH * qualityScale,
+                height: SYMBOL_LIST_HEIGHT * qualityScale,
+              },
+            ]}
+            contentContainerStyle={{ paddingBottom: SYMBOL_LIST_ROW_GAP * qualityScale }}
+            showsVerticalScrollIndicator={false}>
+            {symbolRecords.map((record) => (
+              <View
+                key={`symbol-record-row-${record.id}`}
+                style={[
+                  styles.symbolRecordRow,
+                  {
+                    height: SYMBOL_LIST_ROW_HEIGHT * qualityScale,
+                    marginBottom: SYMBOL_LIST_ROW_GAP * qualityScale,
+                  },
+                ]}>
+                <Pressable
+                  style={{
+                    position: 'absolute',
+                    left: SYMBOL_LIST_CAPSULE_X * qualityScale,
+                    top: 0,
+                    width: SYMBOL_LIST_CAPSULE_WIDTH * qualityScale,
+                    height: SYMBOL_LIST_ROW_HEIGHT * qualityScale,
+                  }}
+                  onPress={() => applySymbolRecord(record)}>
+                  <Svg width="100%" height="100%" viewBox={`0 0 ${SYMBOL_LIST_CAPSULE_WIDTH} ${SYMBOL_LIST_ROW_HEIGHT}`}>
+                    <CapsuleRect x={0} y={0} width={SYMBOL_LIST_CAPSULE_WIDTH} height={SYMBOL_LIST_ROW_HEIGHT} radius={SYMBOL_LIST_ROW_HEIGHT / 2} />
+                    <SvgText x={SYMBOL_LIST_CAPSULE_WIDTH / 2} y={SYMBOL_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+                      {record.symbolName}
+                    </SvgText>
+                  </Svg>
+                </Pressable>
+                <Pressable
+                  style={{
+                    position: 'absolute',
+                    left: SYMBOL_LIST_DELETE_X * qualityScale,
+                    top: 0,
+                    width: SYMBOL_LIST_DELETE_WIDTH * qualityScale,
+                    height: SYMBOL_LIST_ROW_HEIGHT * qualityScale,
+                  }}
+                  onPress={() => deleteSymbolRecordImmediately(record.id)}>
+                  <Svg width="100%" height="100%" viewBox={`0 0 ${SYMBOL_LIST_DELETE_WIDTH} ${SYMBOL_LIST_ROW_HEIGHT}`}>
+                    <CapsuleRect x={0} y={0} width={SYMBOL_LIST_DELETE_WIDTH} height={SYMBOL_LIST_ROW_HEIGHT} radius={SYMBOL_LIST_ROW_HEIGHT / 2} />
+                    <SvgText x={SYMBOL_LIST_DELETE_WIDTH / 2} y={SYMBOL_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+                      {'\uC0AD\uC81C'}
+                    </SvgText>
+                  </Svg>
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
+          <Pressable
+            style={boardPressableStyle(homeButtonX, BOARD_SELECT_HOME_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+            onPress={goHome}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
         </View>
       </View>
     );
@@ -5236,6 +5221,7 @@ export default function App() {
         viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
         preserveAspectRatio="xMidYMid meet">
         <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+        <HomeTopSectionFrame />
 
         {screen.polylines.map((polyline, index) => {
           if (isWorkTypeTrianglePolyline(polyline)) {
@@ -5311,9 +5297,9 @@ export default function App() {
         ) : null}
 
           <Rect
-            x={0}
+            x={RECENT_IMAGE_AREA_X}
             y={RECENT_IMAGE_AREA_TOP}
-            width={BOARD_WIDTH}
+            width={RECENT_IMAGE_AREA_WIDTH}
             height={RECENT_IMAGE_AREA_HEIGHT}
             fill="none"
             stroke="#000000"
@@ -5322,18 +5308,18 @@ export default function App() {
           {albumPhotoRecords[0] ? (
             <SvgImage
               href={{ uri: albumPhotoRecords[0].fileUri }}
-              x={0}
+              x={RECENT_IMAGE_AREA_X}
               y={RECENT_IMAGE_AREA_TOP}
-              width={BOARD_WIDTH}
+              width={RECENT_IMAGE_AREA_WIDTH}
               height={RECENT_IMAGE_AREA_HEIGHT}
               preserveAspectRatio="xMidYMid slice"
             />
           ) : null}
           {albumPhotoRecords[0] ? (
             <Rect
-              x={0}
+              x={RECENT_IMAGE_AREA_X}
               y={RECENT_IMAGE_AREA_TOP}
-              width={BOARD_WIDTH}
+              width={RECENT_IMAGE_AREA_WIDTH}
               height={RECENT_IMAGE_AREA_HEIGHT}
               fill="none"
               stroke="#000000"
@@ -5389,17 +5375,24 @@ export default function App() {
         {PRIMARY_ACTION_BUTTONS.map((button) => (
           <G key={`${keyPrefix}-primary-action-${button.key}`}>
             <CapsuleRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
-            <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+            <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
               {button.label}
             </SvgText>
           </G>
         ))}
 
+        <G key={`${keyPrefix}-recent-action`}>
+          <CapsuleRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+          <SvgText x={HOME_RECENT_BUTTON.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={DOCUMENT_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+            {HOME_RECENT_BUTTON.label}
+          </SvgText>
+        </G>
+
         {isRebarDocumentScreen(screenKey)
           ? SYMBOL_ACTION_BUTTONS.map((button) => (
               <G key={`${keyPrefix}-symbol-action-${button.key}`}>
                 <CapsuleRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
-                <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+                <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
                   {button.label}
                 </SvgText>
               </G>
@@ -5408,15 +5401,15 @@ export default function App() {
 
         <G>
           <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
-          <SvgText x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2} y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+          <SvgText x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2} y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
             {SHARE_BUTTON_LABEL}
           </SvgText>
         </G>
 
-        {FOOTER_ACTION_BUTTONS.map((button) => (
-          <G key={`${keyPrefix}-footer-action-${button.key}`}>
-            <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
-            <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+        {HOME_SIDE_ACTION_BUTTONS.map((button) => (
+          <G key={`${keyPrefix}-side-action-${button.key}`}>
+            <CapsuleRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} />
+            <SvgText x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2} y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
               {button.label}
             </SvgText>
           </G>
@@ -5457,6 +5450,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <HomeTopSectionFrame />
 
             {documentScreen.polylines.map((polyline, index) => {
               if (isWorkTypeTrianglePolyline(polyline)) {
@@ -5546,9 +5540,9 @@ export default function App() {
             ) : null}
 
             <Rect
-              x={0}
+              x={RECENT_IMAGE_AREA_X}
               y={RECENT_IMAGE_AREA_TOP}
-              width={BOARD_WIDTH}
+              width={RECENT_IMAGE_AREA_WIDTH}
               height={RECENT_IMAGE_AREA_HEIGHT}
               fill="none"
               stroke="#000000"
@@ -5557,18 +5551,18 @@ export default function App() {
             {albumPhotoRecords[0] ? (
               <SvgImage
                 href={{ uri: albumPhotoRecords[0].fileUri }}
-                x={0}
+                x={RECENT_IMAGE_AREA_X}
                 y={RECENT_IMAGE_AREA_TOP}
-                width={BOARD_WIDTH}
+                width={RECENT_IMAGE_AREA_WIDTH}
                 height={RECENT_IMAGE_AREA_HEIGHT}
                 preserveAspectRatio="xMidYMid slice"
               />
             ) : null}
             {albumPhotoRecords[0] ? (
               <Rect
-                x={0}
+                x={RECENT_IMAGE_AREA_X}
                 y={RECENT_IMAGE_AREA_TOP}
-                width={BOARD_WIDTH}
+                width={RECENT_IMAGE_AREA_WIDTH}
                 height={RECENT_IMAGE_AREA_HEIGHT}
                 fill="none"
                 stroke="#000000"
@@ -5665,6 +5659,20 @@ export default function App() {
               </G>
             ))}
 
+            <G key="recent-action">
+              <CapsuleRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+              <SvgText
+                x={HOME_RECENT_BUTTON.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
+                y={DOCUMENT_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                fill="#000000"
+                fontSize={16}
+                fontWeight="400"
+                textAnchor="middle"
+                alignmentBaseline="central">
+                {HOME_RECENT_BUTTON.label}
+              </SvgText>
+            </G>
+
             {isRebarDocumentScreen(activeDocumentScreen)
               ? SYMBOL_ACTION_BUTTONS.map((button) => (
                   <G key={`symbol-action-${button.key}`}>
@@ -5674,7 +5682,7 @@ export default function App() {
                       y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
                       fill="#000000"
                       fontSize={16}
-                      fontWeight="700"
+                      fontWeight="400"
                       textAnchor="middle"
                       alignmentBaseline="central">
                       {button.label}
@@ -5690,22 +5698,22 @@ export default function App() {
                 y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
                 fill="#000000"
                 fontSize={16}
-                fontWeight="700"
+                fontWeight="400"
                 textAnchor="middle"
                 alignmentBaseline="central">
                 {SHARE_BUTTON_LABEL}
               </SvgText>
             </G>
 
-            {FOOTER_ACTION_BUTTONS.map((button) => (
-              <G key={`footer-action-${button.key}`}>
-                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+            {HOME_SIDE_ACTION_BUTTONS.map((button) => (
+              <G key={`side-action-${button.key}`}>
+                <CapsuleRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} />
                 <SvgText
-                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
-                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2}
+                  y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2}
                   fill="#000000"
                   fontSize={16}
-                  fontWeight="700"
+                  fontWeight="400"
                   textAnchor="middle"
                   alignmentBaseline="central">
                   {button.label}
@@ -5725,7 +5733,7 @@ export default function App() {
           <View
             style={[
               styles.documentSwipeArea,
-              boardPressableStyle(0, RECENT_IMAGE_AREA_TOP, BOARD_WIDTH, RECENT_IMAGE_AREA_HEIGHT, qualityScale),
+              boardPressableStyle(RECENT_IMAGE_AREA_X, RECENT_IMAGE_AREA_TOP, RECENT_IMAGE_AREA_WIDTH, RECENT_IMAGE_AREA_HEIGHT, qualityScale),
             ]}
             onTouchStart={(event) => startDocumentSwipe(event.nativeEvent.pageX, event.nativeEvent.pageY)}
             onTouchMove={(event) => moveDocumentSwipe(activeDocumentScreen, event.nativeEvent.pageX, event.nativeEvent.pageY)}
@@ -5790,6 +5798,12 @@ export default function App() {
               <View style={styles.touchTarget} />
             </Pressable>
           ))}
+          <Pressable
+            style={boardPressableStyle(HOME_RECENT_BUTTON.x, DOCUMENT_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+            onPress={() => openRecentRecordsFromDocument(activeDocumentScreen)}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
           {isRebarDocumentScreen(activeDocumentScreen)
             ? SYMBOL_ACTION_BUTTONS.map((button) => (
                 <Pressable
@@ -5805,12 +5819,14 @@ export default function App() {
                 </Pressable>
               ))
             : null}
-          {FOOTER_ACTION_BUTTONS.map((button) => (
+          {HOME_SIDE_ACTION_BUTTONS.map((button) => (
             <Pressable
-              key={`footer-action-pressable-${button.key}`}
-              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              key={`side-action-pressable-${button.key}`}
+              style={boardPressableStyle(HOME_SIDE_BUTTON_X, button.y, HOME_SIDE_BUTTON_WIDTH, HOME_SIDE_BUTTON_HEIGHT, qualityScale)}
               onPress={
-                button.key === 'notice'
+                button.key === 'album'
+                  ? () => openScreenFromDocument('album')
+                  : button.key === 'notice'
                   ? () => openScreenFromDocument('notice')
                   : button.key === 'app-share'
                     ? goHome
@@ -6132,6 +6148,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-start',
+  },
+  siteSelectListScroll: {
+    position: 'absolute',
+    backgroundColor: 'transparent',
+  },
+  siteSelectListContent: {
+    alignItems: 'center',
+  },
+  siteSelectCapsulePressable: {
+    overflow: 'hidden',
+  },
+  recentRecordListScroll: {
+    position: 'absolute',
+    backgroundColor: 'transparent',
+  },
+  recentRecordRow: {
+    position: 'relative',
+    width: '100%',
+  },
+  symbolRecordListScroll: {
+    position: 'absolute',
+    backgroundColor: 'transparent',
+  },
+  symbolRecordRow: {
+    position: 'relative',
+    width: '100%',
   },
   albumGridPressable: {
     width: '100%',
