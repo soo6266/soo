@@ -857,6 +857,64 @@ function getDocumentTextLabel(text: string, screenTitle: string) {
   return text === '콘크리트 품질시험' ? screenTitle : text;
 }
 
+function isAdAreaDxfText(text: { y: number; layer: string }) {
+  const y = documentTextY(text.y, text.layer);
+
+  return y >= AD_AREA_TOP && y <= AD_AREA_TOP + AD_AREA_HEIGHT;
+}
+
+function isAdAreaPolyline(points: Array<[number, number]>) {
+  if (points.length === 0) {
+    return false;
+  }
+
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const isWideAdLine = maxX - minX >= BOARD_WIDTH - 2 && minY >= AD_AREA_TOP - 1 && maxY <= AD_AREA_TOP + AD_AREA_HEIGHT + 1;
+  const isAdRectSide = minX <= 1 && maxX >= BOARD_WIDTH - 1 && minY >= AD_AREA_TOP - 1 && maxY <= AD_AREA_TOP + AD_AREA_HEIGHT + 1;
+
+  return isWideAdLine || isAdRectSide;
+}
+
+function isOriginalAdAreaPolyline(polyline: { layer: string; points: number[][] }) {
+  if (polyline.layer !== '9') {
+    return false;
+  }
+
+  const xs = polyline.points.map(([x]) => x);
+  const ys = polyline.points.map(([, y]) => y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+
+  return minX <= 1
+    && maxX >= BOARD_WIDTH - 1
+    && Math.abs(minY - ORIGINAL_AD_AREA_TOP) <= 1
+    && Math.abs(maxY - (ORIGINAL_AD_AREA_TOP + AD_AREA_HEIGHT)) <= 1;
+}
+
+function isHomeTopGuidePolyline(points: Array<[number, number]>) {
+  if (points.length === 0) {
+    return false;
+  }
+
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const isHorizontalLine = maxX - minX >= BOARD_WIDTH - 2 && maxY - minY <= 1;
+  const isWideTopGuideShape = maxX - minX >= BOARD_WIDTH - 2 && maxY <= BOARD_NAME_AREA_TOP + 1;
+
+  return isWideTopGuideShape || (isHorizontalLine && maxY <= BOARD_NAME_AREA_TOP);
+}
+
 function pad2(value: number) {
   return String(value).padStart(2, '0');
 }
@@ -1779,20 +1837,66 @@ function HomeTopSectionFrame() {
   const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
 
   return (
-    <Path
-      d={[
-        `M 0 0`,
-        `H ${BOARD_WIDTH}`,
-        `V ${bottomCurveTop}`,
-        `Q ${BOARD_WIDTH} ${HOME_TOP_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${HOME_TOP_SECTION_HEIGHT}`,
-        `H ${radius}`,
-        `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
-        'Z',
-      ].join(' ')}
-      fill="#F6F2ED"
-      stroke="#000000"
-      strokeWidth={1}
-    />
+    <G>
+      <Path
+        d={[
+          `M 0 0`,
+          `H ${BOARD_WIDTH}`,
+          `V ${bottomCurveTop}`,
+          `Q ${BOARD_WIDTH} ${HOME_TOP_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${HOME_TOP_SECTION_HEIGHT}`,
+          `H ${radius}`,
+          `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
+          'Z',
+        ].join(' ')}
+        fill="#F6F2ED"
+        stroke="none"
+      />
+      <Path
+        d={[
+          `M ${BOARD_WIDTH} 0`,
+          `V ${AD_AREA_TOP}`,
+          `M ${BOARD_WIDTH} ${AD_AREA_TOP + AD_AREA_HEIGHT}`,
+          `V ${bottomCurveTop}`,
+          `Q ${BOARD_WIDTH} ${HOME_TOP_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${HOME_TOP_SECTION_HEIGHT}`,
+          `H ${radius}`,
+          `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
+          `M 0 ${AD_AREA_TOP + AD_AREA_HEIGHT}`,
+          `V ${bottomCurveTop}`,
+          `M 0 0`,
+          `V ${AD_AREA_TOP}`,
+        ].join(' ')}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+    </G>
+  );
+}
+
+function AdArea({ showBorder = true }: { showBorder?: boolean }) {
+  return (
+    <G>
+      {showBorder ? (
+        <Rect
+          x={0}
+          y={AD_AREA_TOP}
+          width={BOARD_WIDTH}
+          height={AD_AREA_HEIGHT}
+          fill="none"
+          stroke="#9C8F7F"
+          strokeWidth={1}
+        />
+      ) : null}
+      <SvgText
+        x={20}
+        y={AD_AREA_TOP + 10}
+        fill="#9C8F7F"
+        fontSize={12}
+        textAnchor="start"
+        alignmentBaseline="hanging">
+        {'[AD\uC601\uC5ED]'}
+      </SvgText>
+    </G>
   );
 }
 
@@ -3250,6 +3354,21 @@ export default function App() {
   }, [activeScreen]);
 
   useEffect(() => {
+    if (!['album', 'symbolList', 'recentRecords', 'boardSelect'].includes(activeScreen)) {
+      return undefined;
+    }
+
+    const backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      goHome();
+      return true;
+    });
+
+    return () => {
+      backSubscription.remove();
+    };
+  }, [activeScreen, lastDocumentScreen]);
+
+  useEffect(() => {
     if (activeScreen !== 'detailView') {
       return undefined;
     }
@@ -4280,15 +4399,7 @@ export default function App() {
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
-            <Rect
-              x={0}
-              y={AD_AREA_TOP}
-              width={BOARD_WIDTH}
-              height={AD_AREA_HEIGHT}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth={1}
-            />
+            <AdArea />
             <SvgText
               x={BOARD_WIDTH / 2}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -4298,24 +4409,6 @@ export default function App() {
               textAnchor="middle"
               alignmentBaseline="central">
               {'\uBCF4\uB4DC\uD310 \uC120\uD0DD'}
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(66.305)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              [광고영역 PLaceholder]
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(93.885)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              Admob banner
             </SvgText>
 
             {BOARD_SELECT_BUTTONS.map((label, index) => {
@@ -4404,15 +4497,7 @@ export default function App() {
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
-            <Rect
-              x={0}
-              y={AD_AREA_TOP}
-              width={BOARD_WIDTH}
-              height={AD_AREA_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <AdArea />
             <SvgText
               x={BOARD_WIDTH / 2}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -4422,24 +4507,6 @@ export default function App() {
               textAnchor="middle"
               alignmentBaseline="central">
               {'\uD604\uC7A5\uC120\uD0DD'}
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(66.305)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              [???? PLaceholder]
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(93.885)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              Admob banner
             </SvgText>
             <G onPress={() => openAlbumScreen()}>
               <PickerFooterButtonRect x={albumButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
@@ -4556,15 +4623,7 @@ export default function App() {
               alignmentBaseline="central">
               {'\uCD5C\uADFC\uAE30\uB85D'}
             </SvgText>
-            <Rect
-              x={0}
-              y={AD_AREA_TOP}
-              width={BOARD_WIDTH}
-              height={AD_AREA_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <AdArea />
             <SvgText
               x={20}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -4584,24 +4643,6 @@ export default function App() {
               textAnchor="end"
               alignmentBaseline="central">
               {recentTitleBoardName}
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(66.305)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              [???? PLaceholder]
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(93.885)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              Admob banner
             </SvgText>
             <G onPress={goHome}>
               <PickerFooterButtonRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
@@ -4714,15 +4755,7 @@ export default function App() {
               alignmentBaseline="central">
               {'\uBD80\uD638\uBAA9\uB85D'}
             </SvgText>
-            <Rect
-              x={0}
-              y={AD_AREA_TOP}
-              width={BOARD_WIDTH}
-              height={AD_AREA_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <AdArea />
             <SvgText
               x={20}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -4742,24 +4775,6 @@ export default function App() {
               textAnchor="end"
               alignmentBaseline="central">
               {symbolTitleBoardName}
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(66.305)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              [???? PLaceholder]
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(93.885)}
-              fill="#000000"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              Admob banner
             </SvgText>
             <G onPress={goHome}>
               <PickerFooterButtonRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
@@ -4865,15 +4880,7 @@ export default function App() {
               stroke="#000000"
               strokeWidth={1}
             />
-            <Rect
-              x={0}
-              y={AD_AREA_TOP}
-              width={BOARD_WIDTH}
-              height={AD_AREA_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <AdArea />
             <Line
               x1={0}
               y1={BOARD_SELECT_TITLE_AREA_BOTTOM}
@@ -4891,24 +4898,6 @@ export default function App() {
               textAnchor="middle"
               alignmentBaseline="central">
               {NOTICE_TITLE_LABEL}
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(66.305)}
-              fill="#FFFFFF"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              [광고영역 PLaceholder]
-            </SvgText>
-            <SvgText
-              x={18.306}
-              y={documentY(93.885)}
-              fill="#FFFFFF"
-              fontSize={7.86}
-              textAnchor="start"
-              alignmentBaseline="central">
-              Admob banner
             </SvgText>
             <Line
               x1={0}
@@ -5428,15 +5417,26 @@ export default function App() {
         preserveAspectRatio="xMidYMid meet">
         <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
         <HomeTopSectionFrame />
+        <AdArea />
 
         {screen.polylines.map((polyline, index) => {
           if (isWorkTypeTrianglePolyline(polyline)) {
             return null;
           }
 
+          if (isOriginalAdAreaPolyline(polyline)) {
+            return null;
+          }
+
+          const transformedPoints = polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer, screenKey)] as [number, number]);
+
+          if (isAdAreaPolyline(transformedPoints) || isHomeTopGuidePolyline(transformedPoints)) {
+            return null;
+          }
+
           if (polyline.closed && polyline.layer === '2') {
             const bounds = getPolylineBounds(
-              polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer, screenKey)])
+              transformedPoints
             );
             const rectWidth = bounds.maxX - bounds.minX;
             const rectHeight = bounds.maxY - bounds.minY;
@@ -5456,9 +5456,7 @@ export default function App() {
           return (
             <Polygon
               key={`${keyPrefix}-polyline-${index}`}
-              points={polyline.points
-                .map(([x, y]) => `${x},${documentPointY(y, polyline.layer, screenKey)}`)
-                .join(' ')}
+              points={transformedPoints.map(([x, y]) => `${x},${y}`).join(' ')}
               fill="none"
               stroke="#000000"
               strokeWidth={1}
@@ -5537,7 +5535,7 @@ export default function App() {
             strokeWidth={2}
           />
 
-          {screen.texts.map((text, index) => (
+          {screen.texts.filter((text) => !isAdAreaDxfText(text)).map((text, index) => (
           <SvgText
             key={`${keyPrefix}-text-${index}`}
             x={isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x}
@@ -5666,15 +5664,26 @@ export default function App() {
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <HomeTopSectionFrame />
+            <AdArea />
 
             {documentScreen.polylines.map((polyline, index) => {
               if (isWorkTypeTrianglePolyline(polyline)) {
                 return null;
               }
 
+              if (isOriginalAdAreaPolyline(polyline)) {
+                return null;
+              }
+
+              const transformedPoints = polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer, activeDocumentScreen)] as [number, number]);
+
+              if (isAdAreaPolyline(transformedPoints) || isHomeTopGuidePolyline(transformedPoints)) {
+                return null;
+              }
+
               if (polyline.closed && polyline.layer === '2') {
                 const bounds = getPolylineBounds(
-                  polyline.points.map(([x, y]) => [x, documentPointY(y, polyline.layer, activeDocumentScreen)])
+                  transformedPoints
                 );
                 const rectWidth = bounds.maxX - bounds.minX;
                 const rectHeight = bounds.maxY - bounds.minY;
@@ -5694,9 +5703,7 @@ export default function App() {
               return (
                 <Polygon
                   key={`quality-polyline-${index}`}
-                  points={polyline.points
-                    .map(([x, y]) => `${x},${documentPointY(y, polyline.layer, activeDocumentScreen)}`)
-                    .join(' ')}
+                  points={transformedPoints.map(([x, y]) => `${x},${y}`).join(' ')}
                   fill="none"
                   stroke="#000000"
                   strokeWidth={1}
@@ -5789,7 +5796,7 @@ export default function App() {
               strokeWidth={2}
             />
 
-            {documentScreen.texts.map((text, index) => (
+            {documentScreen.texts.filter((text) => !isAdAreaDxfText(text)).map((text, index) => (
                 <SvgText
                   key={`quality-text-${index}`}
                   x={
