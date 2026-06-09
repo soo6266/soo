@@ -32,6 +32,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { runOnJS } from 'react-native-worklets';
 import Svg, {
+  ClipPath,
   Defs,
   G,
   Image as SvgImage,
@@ -205,7 +206,7 @@ const SHARE_BUTTON_Y = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT - 15 - S
 const SHARE_BUTTON_LABEL = '\uC0AC\uC9C4\uACF5\uC720';
 const BOARD_TYPE_HINT_LABEL = '\uACF5\uC885\uCE78\uC744 \uC120\uD0DD\uD558\uBA74 \uBCF4\uB4DC\uD310 \uC885\uB958\uB97C \uC120\uD0DD\uD560\uC218 \uC788\uC2B5\uB2C8\uB2E4.';
 const SYMBOL_BOARD_HINT_LABEL = '\uBD80\uD638\uBCC4\uB85C \uBCF4\uB4DC\uD310\uC744 \uC800\uC7A5\uD558\uACE0, \uBD88\uB7EC\uC62C \uC218 \uC788\uC2B5\uB2C8\uB2E4.';
-const BOARD_TYPE_HINT_Y = HOME_TOP_SECTION_HEIGHT - 10;
+const BOARD_TYPE_HINT_Y = HOME_TOP_SECTION_HEIGHT - 15;
 const FOOTER_ACTION_BUTTON_TOP = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT + 10;
 const FOOTER_ACTION_BUTTONS = [
   { key: 'notice', label: '\uC548\uB0B4\uC0AC\uD56D', x: 20 },
@@ -533,7 +534,7 @@ const BOARD_SELECT_HOME_DIVIDER_Y = FOOTER_ACTION_BUTTON_TOP - 10;
 const BOARD_SELECT_HOME_BUTTON_TOP = BOARD_SELECT_SECTION_HEIGHT + 35;
 const NOTICE_WEBVIEW_URL = 'https://sites.google.com/view/modoo-akon';
 const NOTICE_TITLE_LABEL = '개인정보보호 및 앱권한 등 안내사항';
-const NOTICE_HOME_BUTTON_LABEL = '홈으로';
+const NOTICE_HOME_BUTTON_LABEL = '홈';
 const NOTICE_WEBVIEW_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM;
 const NOTICE_WEBVIEW_BOTTOM = BOARD_SELECT_HOME_DIVIDER_Y;
 const NOTICE_WEBVIEW_ERROR_MESSAGE = '안내사항을 불러오지 못했습니다. 인터넷연결을 확인해 주세요';
@@ -1710,6 +1711,69 @@ function CapsuleRect({
   );
 }
 
+function DocumentHomeButtonRect({
+  x,
+  y,
+  width,
+  height,
+  radius,
+  variant,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius?: number;
+  variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol';
+}) {
+  if (variant === 'share') {
+    return (
+      <Rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        rx={radius ?? height / 2}
+        ry={radius ?? height / 2}
+        fill="#FFFFFF"
+        fillOpacity={0.5}
+        stroke="#000000"
+        strokeWidth={1}
+      />
+    );
+  }
+
+  if (variant === 'recent' || variant === 'symbol') {
+    return (
+      <Rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        rx={radius ?? height / 2}
+        ry={radius ?? height / 2}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={1}
+      />
+    );
+  }
+
+  return (
+    <Rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={variant === 'camera' ? 15 : (radius ?? height / 2)}
+      ry={variant === 'camera' ? 15 : (radius ?? height / 2)}
+      fill={variant === 'camera' ? '#F6F2ED' : 'none'}
+      stroke={variant === 'camera' ? '#F6F2ED' : '#FFFFFF'}
+      strokeWidth={variant === 'camera' ? 1 : 2}
+    />
+  );
+}
+
 function HomeTopSectionFrame() {
   const radius = HOME_TOP_SECTION_RADIUS;
   const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
@@ -1725,7 +1789,7 @@ function HomeTopSectionFrame() {
         `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
         'Z',
       ].join(' ')}
-      fill="none"
+      fill="#F6F2ED"
       stroke="#000000"
       strokeWidth={1}
     />
@@ -1747,8 +1811,122 @@ function BoardSelectSectionFrame() {
         `Q 0 ${BOARD_SELECT_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
         'Z',
       ].join(' ')}
+      fill="#F6F2ED"
+      stroke="#000000"
+      strokeWidth={1}
+    />
+  );
+}
+
+function ListButtonRect({
+  width,
+  height,
+  radius = 5,
+  strokeWidth = 2,
+}: {
+  width: number;
+  height: number;
+  radius?: number;
+  strokeWidth?: number;
+}) {
+  const inset = strokeWidth / 2;
+
+  return (
+    <Rect
+      x={inset}
+      y={inset}
+      width={width - strokeWidth}
+      height={height - strokeWidth}
+      rx={Math.max(radius - inset, 0)}
+      ry={Math.max(radius - inset, 0)}
       fill="none"
       stroke="#000000"
+      strokeWidth={strokeWidth}
+    />
+  );
+}
+
+function PickerFooterButtonRect({
+  x,
+  y,
+  width,
+  height,
+  radius,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius?: number;
+}) {
+  return (
+    <Rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={radius ?? height / 2}
+      ry={radius ?? height / 2}
+      fill="#F6F2ED"
+      stroke="#F6F2ED"
+      strokeWidth={1}
+    />
+  );
+}
+
+function AlbumButtonRect({
+  x,
+  y,
+  width,
+  height,
+  radius,
+  stroke = '#F6F2ED',
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius?: number;
+  stroke?: string;
+}) {
+  return (
+    <Rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={radius ?? height / 2}
+      ry={radius ?? height / 2}
+      fill="#F6F2ED"
+      stroke={stroke}
+      strokeWidth={1}
+    />
+  );
+}
+
+function PhotoScreenButtonRect({
+  x,
+  y,
+  width,
+  height,
+  radius,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius?: number;
+}) {
+  return (
+    <Rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={radius ?? height / 2}
+      ry={radius ?? height / 2}
+      fill="#F6F2ED"
+      stroke="#F6F2ED"
       strokeWidth={1}
     />
   );
@@ -4100,7 +4278,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
             <Rect
               x={0}
@@ -4108,7 +4286,7 @@ export default function App() {
               width={BOARD_WIDTH}
               height={AD_AREA_HEIGHT}
               fill="none"
-              stroke="#000000"
+              stroke="#FFFFFF"
               strokeWidth={1}
             />
             <SvgText
@@ -4151,7 +4329,7 @@ export default function App() {
                     setLastDocumentScreen(targetScreen);
                     setActiveScreen(targetScreen);
                   }}>
-                  <CapsuleRect x={BOARD_SELECT_BUTTON_X} y={y} width={BOARD_SELECT_BUTTON_WIDTH} height={BOARD_SELECT_BUTTON_HEIGHT} radius={BOARD_SELECT_BUTTON_HEIGHT / 2} />
+                  <Rect x={BOARD_SELECT_BUTTON_X} y={y} width={BOARD_SELECT_BUTTON_WIDTH} height={BOARD_SELECT_BUTTON_HEIGHT} rx={5} ry={5} fill="none" stroke="#000000" strokeWidth={1} />
                   <SvgText
                     x={BOARD_SELECT_BUTTON_X + BOARD_SELECT_BUTTON_WIDTH / 2}
                     y={y + BOARD_SELECT_BUTTON_HEIGHT / 2}
@@ -4168,7 +4346,7 @@ export default function App() {
 
             {appShareButton ? (
               <G onPress={goHome}>
-                <CapsuleRect x={appShareButton.x} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                <PickerFooterButtonRect x={appShareButton.x} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
                 <SvgText
                   x={appShareButton.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -4224,7 +4402,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
             <Rect
               x={0}
@@ -4264,7 +4442,7 @@ export default function App() {
               Admob banner
             </SvgText>
             <G onPress={() => openAlbumScreen()}>
-              <CapsuleRect x={albumButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+              <PickerFooterButtonRect x={albumButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
               <SvgText
                 x={albumButtonX + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                 y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -4306,7 +4484,7 @@ export default function App() {
                 openAlbumScreen();
               }}>
               <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
-                <CapsuleRect x={0} y={0} width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} />
+                <ListButtonRect width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={10} strokeWidth={1} />
                 <SvgText x={SITE_SELECT_FIXED_CAPSULE_WIDTH / 2} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
                   {'\uC804\uCCB4\uBCF4\uAE30'}
                 </SvgText>
@@ -4325,7 +4503,7 @@ export default function App() {
                 ]}
                 onPress={() => applySiteName(siteName)}>
                 <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
-                  <CapsuleRect x={0} y={0} width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} />
+                  <ListButtonRect width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={10} strokeWidth={1} />
                   <SvgText x={SITE_SELECT_FIXED_CAPSULE_WIDTH / 2} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                     {siteName}
                   </SvgText>
@@ -4366,7 +4544,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
             <SvgText
               x={BOARD_WIDTH / 2}
@@ -4426,7 +4604,7 @@ export default function App() {
               Admob banner
             </SvgText>
             <G onPress={goHome}>
-              <CapsuleRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+              <PickerFooterButtonRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
               <SvgText
                 x={homeButtonX + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                 y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -4474,7 +4652,7 @@ export default function App() {
                     }}
                     onPress={() => applyRecentRecord(record)}>
                     <Svg width="100%" height="100%" viewBox={`0 0 ${RECENT_LIST_CAPSULE_WIDTH} ${RECENT_LIST_ROW_HEIGHT}`}>
-                      <CapsuleRect x={0} y={0} width={RECENT_LIST_CAPSULE_WIDTH} height={RECENT_LIST_ROW_HEIGHT} radius={RECENT_LIST_ROW_HEIGHT / 2} />
+                      <ListButtonRect width={RECENT_LIST_CAPSULE_WIDTH} height={RECENT_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
                       <SvgText x={10} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="start" alignmentBaseline="central">
                         {label}
                       </SvgText>
@@ -4490,7 +4668,7 @@ export default function App() {
                     }}
                     onPress={() => deleteRecentRecordImmediately(record.id)}>
                     <Svg width="100%" height="100%" viewBox={`0 0 ${RECENT_LIST_DELETE_WIDTH} ${RECENT_LIST_ROW_HEIGHT}`}>
-                      <CapsuleRect x={0} y={0} width={RECENT_LIST_DELETE_WIDTH} height={RECENT_LIST_ROW_HEIGHT} radius={RECENT_LIST_ROW_HEIGHT / 2} />
+                      <ListButtonRect width={RECENT_LIST_DELETE_WIDTH} height={RECENT_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
                       <SvgText x={RECENT_LIST_DELETE_WIDTH / 2} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                         {'\uC0AD\uC81C'}
                       </SvgText>
@@ -4524,7 +4702,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
             <SvgText
               x={BOARD_WIDTH / 2}
@@ -4584,7 +4762,7 @@ export default function App() {
               Admob banner
             </SvgText>
             <G onPress={goHome}>
-              <CapsuleRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+              <PickerFooterButtonRect x={homeButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
               <SvgText
                 x={homeButtonX + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                 y={BOARD_SELECT_HOME_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -4629,7 +4807,7 @@ export default function App() {
                   }}
                   onPress={() => applySymbolRecord(record)}>
                   <Svg width="100%" height="100%" viewBox={`0 0 ${SYMBOL_LIST_CAPSULE_WIDTH} ${SYMBOL_LIST_ROW_HEIGHT}`}>
-                    <CapsuleRect x={0} y={0} width={SYMBOL_LIST_CAPSULE_WIDTH} height={SYMBOL_LIST_ROW_HEIGHT} radius={SYMBOL_LIST_ROW_HEIGHT / 2} />
+                    <ListButtonRect width={SYMBOL_LIST_CAPSULE_WIDTH} height={SYMBOL_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
                     <SvgText x={SYMBOL_LIST_CAPSULE_WIDTH / 2} y={SYMBOL_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                       {record.symbolName}
                     </SvgText>
@@ -4645,7 +4823,7 @@ export default function App() {
                   }}
                   onPress={() => deleteSymbolRecordImmediately(record.id)}>
                   <Svg width="100%" height="100%" viewBox={`0 0 ${SYMBOL_LIST_DELETE_WIDTH} ${SYMBOL_LIST_ROW_HEIGHT}`}>
-                    <CapsuleRect x={0} y={0} width={SYMBOL_LIST_DELETE_WIDTH} height={SYMBOL_LIST_ROW_HEIGHT} radius={SYMBOL_LIST_ROW_HEIGHT / 2} />
+                    <ListButtonRect width={SYMBOL_LIST_DELETE_WIDTH} height={SYMBOL_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
                     <SvgText x={SYMBOL_LIST_DELETE_WIDTH / 2} y={SYMBOL_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                       {'\uC0AD\uC81C'}
                     </SvgText>
@@ -4677,7 +4855,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <Rect
               x={0}
               y={0}
@@ -4707,7 +4885,7 @@ export default function App() {
             <SvgText
               x={BOARD_WIDTH / 2}
               y={BOARD_SELECT_TITLE_CENTER_Y}
-              fill="#000000"
+              fill="#FFFFFF"
               fontSize={18}
               fontWeight="700"
               textAnchor="middle"
@@ -4717,7 +4895,7 @@ export default function App() {
             <SvgText
               x={18.306}
               y={documentY(66.305)}
-              fill="#000000"
+              fill="#FFFFFF"
               fontSize={7.86}
               textAnchor="start"
               alignmentBaseline="central">
@@ -4726,7 +4904,7 @@ export default function App() {
             <SvgText
               x={18.306}
               y={documentY(93.885)}
-              fill="#000000"
+              fill="#FFFFFF"
               fontSize={7.86}
               textAnchor="start"
               alignmentBaseline="central">
@@ -4836,7 +5014,7 @@ export default function App() {
     const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
 
     return (
-      <View style={styles.qualityScreen}>
+      <View style={[styles.qualityScreen, styles.albumScreen]}>
         <StatusBar hidden />
         <View style={{ width: BOARD_WIDTH * qualityScale, height: BOARD_HEIGHT * qualityScale }}>
           <Svg
@@ -4844,7 +5022,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <Rect
               x={0}
               y={0}
@@ -4856,7 +5034,7 @@ export default function App() {
             />
 
             <G>
-              <CapsuleRect x={ALBUM_SITE_CAPSULE.x} y={ALBUM_SITE_CAPSULE.y} width={ALBUM_SITE_CAPSULE.width} height={ALBUM_SITE_CAPSULE.height} radius={ALBUM_SITE_CAPSULE.height / 2} />
+              <AlbumButtonRect x={ALBUM_SITE_CAPSULE.x} y={ALBUM_SITE_CAPSULE.y} width={ALBUM_SITE_CAPSULE.width} height={ALBUM_SITE_CAPSULE.height} radius={ALBUM_SITE_CAPSULE.height / 2} />
               <SvgText
                 x={ALBUM_SITE_CAPSULE.x + 20}
                 y={ALBUM_SITE_CAPSULE.y + ALBUM_SITE_CAPSULE.height / 2}
@@ -4868,7 +5046,7 @@ export default function App() {
                 {albumSiteNameFilter ?? '\uC804\uCCB4\uBCF4\uAE30'}
               </SvgText>
               <G onPress={() => setActiveScreen('siteSelect')}>
-                <CapsuleRect x={ALBUM_SITE_SELECT_CAPSULE.x} y={ALBUM_SITE_SELECT_CAPSULE.y} width={ALBUM_SITE_SELECT_CAPSULE.width} height={ALBUM_SITE_SELECT_CAPSULE.height} radius={ALBUM_SITE_SELECT_CAPSULE.height / 2} />
+                <AlbumButtonRect x={ALBUM_SITE_SELECT_CAPSULE.x} y={ALBUM_SITE_SELECT_CAPSULE.y} width={ALBUM_SITE_SELECT_CAPSULE.width} height={ALBUM_SITE_SELECT_CAPSULE.height} radius={ALBUM_SITE_SELECT_CAPSULE.height / 2} stroke="#000000" />
               </G>
               <SvgText
                 x={ALBUM_SITE_SELECT_CAPSULE.x + ALBUM_SITE_SELECT_CAPSULE.width / 2}
@@ -4894,7 +5072,7 @@ export default function App() {
                         ? deleteSelectedAlbumPhotos
                         : shareSelectedAlbumPhotos
                 }>
-                <CapsuleRect x={button.x} y={ALBUM_ACTION_BUTTON_TOP} width={ALBUM_ACTION_BUTTON_WIDTH} height={ALBUM_ACTION_BUTTON_HEIGHT} radius={ALBUM_ACTION_BUTTON_HEIGHT / 2} />
+                <AlbumButtonRect x={button.x} y={ALBUM_ACTION_BUTTON_TOP} width={ALBUM_ACTION_BUTTON_WIDTH} height={ALBUM_ACTION_BUTTON_HEIGHT} radius={ALBUM_ACTION_BUTTON_HEIGHT / 2} />
                 {button.key === 'select-mode' && albumSelectionMode ? (
                   <Rect
                     x={button.x}
@@ -5248,7 +5426,7 @@ export default function App() {
         height="100%"
         viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
         preserveAspectRatio="xMidYMid meet">
-        <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+        <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
         <HomeTopSectionFrame />
 
         {screen.polylines.map((polyline, index) => {
@@ -5324,15 +5502,18 @@ export default function App() {
           </>
         ) : null}
 
-          <Rect
-            x={RECENT_IMAGE_AREA_X}
-            y={RECENT_IMAGE_AREA_TOP}
-            width={RECENT_IMAGE_AREA_WIDTH}
-            height={RECENT_IMAGE_AREA_HEIGHT}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={1}
-          />
+          <Defs>
+            <ClipPath id={`${keyPrefix}-recent-image-clip`}>
+              <Rect
+                x={RECENT_IMAGE_AREA_X + 1}
+                y={RECENT_IMAGE_AREA_TOP + 1}
+                width={RECENT_IMAGE_AREA_WIDTH - 2}
+                height={RECENT_IMAGE_AREA_HEIGHT - 2}
+                rx={5}
+                ry={5}
+              />
+            </ClipPath>
+          </Defs>
           {albumPhotoRecords[0] ? (
             <SvgImage
               href={{ uri: albumPhotoRecords[0].fileUri }}
@@ -5341,19 +5522,20 @@ export default function App() {
               width={RECENT_IMAGE_AREA_WIDTH}
               height={RECENT_IMAGE_AREA_HEIGHT}
               preserveAspectRatio="xMidYMid slice"
+              clipPath={`url(#${keyPrefix}-recent-image-clip)`}
             />
           ) : null}
-          {albumPhotoRecords[0] ? (
-            <Rect
-              x={RECENT_IMAGE_AREA_X}
-              y={RECENT_IMAGE_AREA_TOP}
-              width={RECENT_IMAGE_AREA_WIDTH}
-              height={RECENT_IMAGE_AREA_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
-          ) : null}
+          <Rect
+            x={RECENT_IMAGE_AREA_X}
+            y={RECENT_IMAGE_AREA_TOP}
+            width={RECENT_IMAGE_AREA_WIDTH}
+            height={RECENT_IMAGE_AREA_HEIGHT}
+            rx={5}
+            ry={5}
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth={2}
+          />
 
           {screen.texts.map((text, index) => (
           <SvgText
@@ -5407,7 +5589,7 @@ export default function App() {
 
         {PRIMARY_ACTION_BUTTONS.map((button) => (
           <G key={`${keyPrefix}-primary-action-${button.key}`}>
-            <CapsuleRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+            <DocumentHomeButtonRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} variant="camera" />
             <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
               {button.label}
             </SvgText>
@@ -5415,7 +5597,7 @@ export default function App() {
         ))}
 
         <G key={`${keyPrefix}-recent-action`}>
-          <CapsuleRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+          <DocumentHomeButtonRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="recent" />
           <SvgText x={HOME_RECENT_BUTTON.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={DOCUMENT_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
             {HOME_RECENT_BUTTON.label}
           </SvgText>
@@ -5424,7 +5606,7 @@ export default function App() {
         {isRebarDocumentScreen(screenKey)
           ? SYMBOL_ACTION_BUTTONS.map((button) => (
               <G key={`${keyPrefix}-symbol-action-${button.key}`}>
-                <CapsuleRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" />
                 <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
                   {button.label}
                 </SvgText>
@@ -5433,7 +5615,7 @@ export default function App() {
           : null}
 
         <G>
-          <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
+          <DocumentHomeButtonRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} variant="share" />
           <SvgText x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2} y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
             {SHARE_BUTTON_LABEL}
           </SvgText>
@@ -5441,8 +5623,8 @@ export default function App() {
 
         {HOME_SIDE_ACTION_BUTTONS.map((button) => (
           <G key={`${keyPrefix}-side-action-${button.key}`}>
-            <CapsuleRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} />
-            <SvgText x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2} y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+            <DocumentHomeButtonRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} variant="outline" />
+            <SvgText x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2} y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2} fill="#FFFFFF" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
               {button.label}
             </SvgText>
           </G>
@@ -5453,7 +5635,7 @@ export default function App() {
 
   if (documentScreen && activeDocumentScreen) {
     return (
-      <View style={styles.qualityScreen}>
+      <View style={[styles.qualityScreen, styles.documentHomeScreen]}>
         <StatusBar hidden />
         <Animated.View
           style={{
@@ -5482,7 +5664,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#ffffff" />
+            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <HomeTopSectionFrame />
 
             {documentScreen.polylines.map((polyline, index) => {
@@ -5572,15 +5754,18 @@ export default function App() {
               </>
             ) : null}
 
-            <Rect
-              x={RECENT_IMAGE_AREA_X}
-              y={RECENT_IMAGE_AREA_TOP}
-              width={RECENT_IMAGE_AREA_WIDTH}
-              height={RECENT_IMAGE_AREA_HEIGHT}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={1}
-            />
+            <Defs>
+              <ClipPath id="active-recent-image-clip">
+                <Rect
+                  x={RECENT_IMAGE_AREA_X + 1}
+                  y={RECENT_IMAGE_AREA_TOP + 1}
+                  width={RECENT_IMAGE_AREA_WIDTH - 2}
+                  height={RECENT_IMAGE_AREA_HEIGHT - 2}
+                  rx={5}
+                  ry={5}
+                />
+              </ClipPath>
+            </Defs>
             {albumPhotoRecords[0] ? (
               <SvgImage
                 href={{ uri: albumPhotoRecords[0].fileUri }}
@@ -5589,19 +5774,20 @@ export default function App() {
                 width={RECENT_IMAGE_AREA_WIDTH}
                 height={RECENT_IMAGE_AREA_HEIGHT}
                 preserveAspectRatio="xMidYMid slice"
+                clipPath="url(#active-recent-image-clip)"
               />
             ) : null}
-            {albumPhotoRecords[0] ? (
-              <Rect
-                x={RECENT_IMAGE_AREA_X}
-                y={RECENT_IMAGE_AREA_TOP}
-                width={RECENT_IMAGE_AREA_WIDTH}
-                height={RECENT_IMAGE_AREA_HEIGHT}
-                fill="none"
-                stroke="#000000"
-                strokeWidth={1}
-              />
-            ) : null}
+            <Rect
+              x={RECENT_IMAGE_AREA_X}
+              y={RECENT_IMAGE_AREA_TOP}
+              width={RECENT_IMAGE_AREA_WIDTH}
+              height={RECENT_IMAGE_AREA_HEIGHT}
+              rx={5}
+              ry={5}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth={2}
+            />
 
             {documentScreen.texts.map((text, index) => (
                 <SvgText
@@ -5689,7 +5875,7 @@ export default function App() {
 
             {PRIMARY_ACTION_BUTTONS.map((button) => (
               <G key={`primary-action-${button.key}`}>
-                <CapsuleRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                <DocumentHomeButtonRect x={button.x} y={PRIMARY_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} variant="camera" />
                 <SvgText
                   x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                   y={PRIMARY_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -5704,7 +5890,7 @@ export default function App() {
             ))}
 
             <G key="recent-action">
-              <CapsuleRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+              <DocumentHomeButtonRect x={HOME_RECENT_BUTTON.x} y={DOCUMENT_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="recent" />
               <SvgText
                 x={HOME_RECENT_BUTTON.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                 y={DOCUMENT_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -5720,7 +5906,7 @@ export default function App() {
             {isRebarDocumentScreen(activeDocumentScreen)
               ? SYMBOL_ACTION_BUTTONS.map((button) => (
                   <G key={`symbol-action-${button.key}`}>
-                    <CapsuleRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
+                    <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" />
                     <SvgText
                       x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                       y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
@@ -5736,7 +5922,7 @@ export default function App() {
               : null}
 
             <G>
-              <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
+              <DocumentHomeButtonRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} variant="share" />
               <SvgText
                 x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
                 y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
@@ -5751,11 +5937,11 @@ export default function App() {
 
             {HOME_SIDE_ACTION_BUTTONS.map((button) => (
               <G key={`side-action-${button.key}`}>
-                <CapsuleRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} />
+                <DocumentHomeButtonRect x={HOME_SIDE_BUTTON_X} y={button.y} width={HOME_SIDE_BUTTON_WIDTH} height={HOME_SIDE_BUTTON_HEIGHT} radius={HOME_SIDE_BUTTON_RADIUS} variant="outline" />
                 <SvgText
                   x={HOME_SIDE_BUTTON_X + HOME_SIDE_BUTTON_WIDTH / 2}
                   y={button.y + HOME_SIDE_BUTTON_HEIGHT / 2}
-                  fill="#000000"
+                  fill="#FFFFFF"
                   fontSize={16}
                   fontWeight="400"
                   textAnchor="middle"
@@ -5998,7 +6184,7 @@ export default function App() {
     : undefined;
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, styles.photoScreen]}>
       <StatusBar hidden />
       <View style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}>
         {isPhotoScreenKey(activeScreen) ? (
@@ -6073,23 +6259,32 @@ export default function App() {
             <PhotoDocumentOverlay photoScreenKey={activeScreen} values={activePhotoDraftValues} />
           ) : null}
 
-          <CapsuleButton
-            label="사진찍기"
-            {...PHOTO_BUTTON}
-            onPress={isPhotoScreenKey(activeScreen) ? () => capturePhoto(activeScreen) : undefined}
-          />
-          <CapsuleButton
-            label="홈"
-            {...HOME_BUTTON}
-            onPress={
-              isPhotoScreenKey(activeScreen)
-                ? () => {
-                    setLastDocumentScreen(DOCUMENT_SCREEN_BY_PHOTO[activeScreen]);
-                    setActiveScreen(DOCUMENT_SCREEN_BY_PHOTO[activeScreen]);
-                  }
-                : undefined
-            }
-          />
+          <G>
+            <PhotoScreenButtonRect {...PHOTO_BUTTON} radius={PHOTO_BUTTON.height / 2} />
+            <SvgText
+              x={PHOTO_BUTTON.x + PHOTO_BUTTON.width / 2}
+              y={PHOTO_BUTTON.y + PHOTO_BUTTON.height / 2}
+              fill="#000000"
+              fontSize={16}
+              fontWeight="700"
+              textAnchor="middle"
+              alignmentBaseline="central">
+              {'\uC0AC\uC9C4\uCC0D\uAE30'}
+            </SvgText>
+          </G>
+          <G>
+            <PhotoScreenButtonRect {...HOME_BUTTON} radius={HOME_BUTTON.height / 2} />
+            <SvgText
+              x={HOME_BUTTON.x + HOME_BUTTON.width / 2}
+              y={HOME_BUTTON.y + HOME_BUTTON.height / 2}
+              fill="#000000"
+              fontSize={16}
+              fontWeight="700"
+              textAnchor="middle"
+              alignmentBaseline="central">
+              {'\uD648'}
+            </SvgText>
+          </G>
         </Svg>
         {isPhotoScreenKey(activeScreen) ? (
           <>
@@ -6122,6 +6317,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#ffffff',
   },
+  photoScreen: {
+    backgroundColor: '#000000',
+  },
   detailScreen: {
     flex: 1,
     backgroundColor: '#000000',
@@ -6131,6 +6329,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
     backgroundColor: '#ffffff',
+  },
+  documentHomeScreen: {
+    backgroundColor: '#000000',
+  },
+  albumScreen: {
+    backgroundColor: '#000000',
   },
   cameraPreview: {
     position: 'absolute',
@@ -6212,12 +6416,13 @@ const styles = StyleSheet.create({
   },
   albumGridScroll: {
     position: 'absolute',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#000000',
   },
   albumGridContent: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-start',
+    backgroundColor: '#ffffff',
   },
   siteSelectListScroll: {
     position: 'absolute',
