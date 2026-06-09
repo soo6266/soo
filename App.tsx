@@ -47,6 +47,7 @@ import Svg, {
 } from 'react-native-svg';
 const loadingLogo = require('./assets/loading-logo.png');
 const changeIcon = require('./assets/change-icon.png');
+const topBannerDefaultImage = require('./assets/top-banner-default.png');
 const albumTestImages = [
   require('./assets/album-test-0.png'),
   require('./assets/album-test-1.png'),
@@ -1835,12 +1836,13 @@ function DocumentHomeButtonRect({
 function HomeTopSectionFrame() {
   const radius = HOME_TOP_SECTION_RADIUS;
   const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
+  const top = TITLE_AREA_TOP;
 
   return (
     <G>
       <Path
         d={[
-          `M 0 0`,
+          `M 0 ${top}`,
           `H ${BOARD_WIDTH}`,
           `V ${bottomCurveTop}`,
           `Q ${BOARD_WIDTH} ${HOME_TOP_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${HOME_TOP_SECTION_HEIGHT}`,
@@ -1853,7 +1855,7 @@ function HomeTopSectionFrame() {
       />
       <Path
         d={[
-          `M ${BOARD_WIDTH} 0`,
+          `M ${BOARD_WIDTH} ${top}`,
           `V ${AD_AREA_TOP}`,
           `M ${BOARD_WIDTH} ${AD_AREA_TOP + AD_AREA_HEIGHT}`,
           `V ${bottomCurveTop}`,
@@ -1862,7 +1864,7 @@ function HomeTopSectionFrame() {
           `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
           `M 0 ${AD_AREA_TOP + AD_AREA_HEIGHT}`,
           `V ${bottomCurveTop}`,
-          `M 0 0`,
+          `M 0 ${top}`,
           `V ${AD_AREA_TOP}`,
         ].join(' ')}
         fill="none"
@@ -1873,9 +1875,28 @@ function HomeTopSectionFrame() {
   );
 }
 
-function AdArea({ showBorder = true }: { showBorder?: boolean }) {
+function AdArea({ showBorder = true, labelX = 20 }: { showBorder?: boolean; labelX?: number }) {
   return (
     <G>
+      <Defs>
+        <ClipPath id="ad-area-clip">
+          <Rect
+            x={1}
+            y={AD_AREA_TOP + 1}
+            width={BOARD_WIDTH - 2}
+            height={AD_AREA_HEIGHT - 2}
+          />
+        </ClipPath>
+      </Defs>
+      <SvgImage
+        href={topBannerDefaultImage}
+        x={0}
+        y={AD_AREA_TOP}
+        width={BOARD_WIDTH}
+        height={AD_AREA_HEIGHT}
+        preserveAspectRatio="xMidYMid meet"
+        clipPath="url(#ad-area-clip)"
+      />
       {showBorder ? (
         <Rect
           x={0}
@@ -1888,7 +1909,7 @@ function AdArea({ showBorder = true }: { showBorder?: boolean }) {
         />
       ) : null}
       <SvgText
-        x={20}
+        x={labelX}
         y={AD_AREA_TOP + 10}
         fill="#9C8F7F"
         fontSize={12}
@@ -1903,11 +1924,12 @@ function AdArea({ showBorder = true }: { showBorder?: boolean }) {
 function BoardSelectSectionFrame() {
   const radius = BOARD_SELECT_SECTION_RADIUS;
   const bottomCurveTop = BOARD_SELECT_SECTION_HEIGHT - radius;
+  const top = TITLE_AREA_TOP;
 
   return (
     <Path
       d={[
-        `M 0 0`,
+        `M 0 ${top}`,
         `H ${BOARD_WIDTH}`,
         `V ${bottomCurveTop}`,
         `Q ${BOARD_WIDTH} ${BOARD_SELECT_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${BOARD_SELECT_SECTION_HEIGHT}`,
@@ -4399,7 +4421,7 @@ export default function App() {
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
-            <AdArea />
+            <AdArea labelX={2} />
             <SvgText
               x={BOARD_WIDTH / 2}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -4497,7 +4519,7 @@ export default function App() {
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <BoardSelectSectionFrame />
-            <AdArea />
+            <AdArea labelX={2} />
             <SvgText
               x={BOARD_WIDTH / 2}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -4623,7 +4645,7 @@ export default function App() {
               alignmentBaseline="central">
               {'\uCD5C\uADFC\uAE30\uB85D'}
             </SvgText>
-            <AdArea />
+            <AdArea labelX={2} />
             <SvgText
               x={20}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -4755,7 +4777,7 @@ export default function App() {
               alignmentBaseline="central">
               {'\uBD80\uD638\uBAA9\uB85D'}
             </SvgText>
-            <AdArea />
+            <AdArea labelX={2} />
             <SvgText
               x={20}
               y={BOARD_PICKER_TITLE_CENTER_Y}
@@ -5417,7 +5439,7 @@ export default function App() {
         preserveAspectRatio="xMidYMid meet">
         <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
         <HomeTopSectionFrame />
-        <AdArea />
+        <AdArea labelX={2} />
 
         {screen.polylines.map((polyline, index) => {
           if (isWorkTypeTrianglePolyline(polyline)) {
@@ -5664,7 +5686,7 @@ export default function App() {
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
             <HomeTopSectionFrame />
-            <AdArea />
+            <AdArea labelX={2} />
 
             {documentScreen.polylines.map((polyline, index) => {
               if (isWorkTypeTrianglePolyline(polyline)) {
