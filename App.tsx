@@ -1787,7 +1787,60 @@ function DocumentHomeButtonRect({
   variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol';
   screenKey?: DocumentScreenKey;
 }) {
-  const isQualityLight = screenKey === 'quality';
+  const isQualityPremiumDark = screenKey === 'quality';
+
+  if (isQualityPremiumDark) {
+    const buttonRadius = variant === 'camera' ? 18 : 4;
+
+    if (variant === 'share') {
+      return (
+        <Rect
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          rx={radius ?? height / 2}
+          ry={radius ?? height / 2}
+          fill="#EFE4C8"
+          fillOpacity={0.5}
+          stroke="#111111"
+          strokeWidth={1.2}
+        />
+      );
+    }
+
+    if (variant === 'recent') {
+      return (
+        <G>
+          <Line x1={x + 12} y1={y + height - 4} x2={x + width - 12} y2={y + height - 4} stroke="#111111" strokeWidth={1.2} />
+        </G>
+      );
+    }
+
+    if (variant === 'outline') {
+      return (
+        <G>
+          <Line x1={x + 8} y1={y + height - 5} x2={x + width - 8} y2={y + height - 5} stroke="#111111" strokeWidth={1} />
+        </G>
+      );
+    }
+
+    return (
+      <G>
+        <Rect
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          rx={buttonRadius}
+          ry={buttonRadius}
+          fill={variant === 'camera' ? '#111111' : 'none'}
+          stroke={variant === 'camera' ? '#111111' : '#111111'}
+          strokeWidth={variant === 'camera' ? 1 : 1.2}
+        />
+      </G>
+    );
+  }
 
   if (variant === 'share') {
     return (
@@ -1799,8 +1852,8 @@ function DocumentHomeButtonRect({
         rx={radius ?? height / 2}
         ry={radius ?? height / 2}
         fill="#FFFFFF"
-        fillOpacity={isQualityLight ? 0.92 : 0.5}
-        stroke={isQualityLight ? '#C7CDD4' : '#000000'}
+        fillOpacity={isQualityPremiumDark ? 0.86 : 0.5}
+        stroke={isQualityPremiumDark ? '#E6D5BE' : '#000000'}
         strokeWidth={1}
       />
     );
@@ -1815,9 +1868,42 @@ function DocumentHomeButtonRect({
         height={height}
         rx={radius ?? height / 2}
         ry={radius ?? height / 2}
-        fill={isQualityLight ? '#FFFFFF' : 'none'}
-        stroke={isQualityLight ? '#C7CDD4' : '#000000'}
-        strokeWidth={1}
+        fill={isQualityPremiumDark ? '#D9B16E' : 'none'}
+        fillOpacity={isQualityPremiumDark ? 1 : 1}
+        stroke={isQualityPremiumDark ? '#4D3520' : '#000000'}
+        strokeWidth={isQualityPremiumDark ? 1.5 : 1}
+      />
+    );
+  }
+
+  if (isQualityPremiumDark && variant === 'camera') {
+    return (
+      <Rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        rx={15}
+        ry={15}
+        fill="#D9B16E"
+        stroke="#F2DEC0"
+        strokeWidth={2}
+      />
+    );
+  }
+
+  if (isQualityPremiumDark && variant === 'outline') {
+    return (
+      <Rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        rx={radius ?? height / 2}
+        ry={radius ?? height / 2}
+        fill="#0C1420"
+        stroke="#F7F4EF"
+        strokeWidth={1.2}
       />
     );
   }
@@ -1830,23 +1916,23 @@ function DocumentHomeButtonRect({
       height={height}
       rx={variant === 'camera' ? 15 : (radius ?? height / 2)}
       ry={variant === 'camera' ? 15 : (radius ?? height / 2)}
-      fill={variant === 'camera' ? (isQualityLight ? '#1F4E79' : '#F6F2ED') : (isQualityLight ? '#FFFFFF' : 'none')}
-      stroke={variant === 'camera' ? (isQualityLight ? '#1F4E79' : '#F6F2ED') : (isQualityLight ? '#C7CDD4' : '#FFFFFF')}
+      fill={variant === 'camera' ? '#F6F2ED' : 'none'}
+      stroke={variant === 'camera' ? '#F6F2ED' : (isQualityPremiumDark ? '#F6F2ED' : '#FFFFFF')}
       strokeWidth={variant === 'camera' ? 1 : 2}
     />
   );
 }
 
 function getDocumentHomeBackgroundColor(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#F2F3F5' : '#000000';
+  return screenKey === 'quality' ? '#EFE4C8' : '#000000';
 }
 
 function getHomeTopSectionFill(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#FFFFFF' : '#F6F2ED';
+  return screenKey === 'quality' ? 'url(#quality-top-gradient)' : '#F6F2ED';
 }
 
 function getHomeTopSectionStroke(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#D8DEE6' : '#000000';
+  return screenKey === 'quality' ? '#111111' : '#000000';
 }
 
 function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol') {
@@ -1854,26 +1940,55 @@ function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outli
     return variant === 'outline' ? '#FFFFFF' : '#000000';
   }
 
-  return variant === 'camera' ? '#FFFFFF' : '#111111';
+  return variant === 'camera' ? '#EFE4C8' : '#111111';
 }
 
-function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
-  const radius = HOME_TOP_SECTION_RADIUS;
-  const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
-  const top = TITLE_AREA_TOP;
+function DocumentHomeBackground({ screenKey }: { screenKey?: DocumentScreenKey }) {
+  if (screenKey !== 'quality') {
+    return <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={getDocumentHomeBackgroundColor(screenKey)} />;
+  }
 
   return (
     <G>
+      <Defs>
+        <LinearGradient id="quality-bg-gradient" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#F4EAD0" stopOpacity="1" />
+          <Stop offset="0.55" stopColor="#EFE4C8" stopOpacity="1" />
+          <Stop offset="1" stopColor="#E4D7B9" stopOpacity="1" />
+        </LinearGradient>
+      </Defs>
+      <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#quality-bg-gradient)" />
+      <Path d="M 40 717 H 320" stroke="#111111" strokeWidth={1} strokeOpacity={0.55} />
+    </G>
+  );
+}
+
+function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
+  const radius = screenKey === 'quality' ? 24 : HOME_TOP_SECTION_RADIUS;
+  const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
+  const top = TITLE_AREA_TOP;
+  const topSectionPath = [
+    `M 0 ${top}`,
+    `H ${BOARD_WIDTH}`,
+    `V ${bottomCurveTop}`,
+    `Q ${BOARD_WIDTH} ${HOME_TOP_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${HOME_TOP_SECTION_HEIGHT}`,
+    `H ${radius}`,
+    `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
+    'Z',
+  ].join(' ');
+
+  return (
+    <G>
+      {screenKey === 'quality' ? (
+        <Defs>
+          <LinearGradient id="quality-top-gradient" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#F4EAD0" stopOpacity="0" />
+            <Stop offset="1" stopColor="#F4EAD0" stopOpacity="0" />
+          </LinearGradient>
+        </Defs>
+      ) : null}
       <Path
-        d={[
-          `M 0 ${top}`,
-          `H ${BOARD_WIDTH}`,
-          `V ${bottomCurveTop}`,
-          `Q ${BOARD_WIDTH} ${HOME_TOP_SECTION_HEIGHT} ${BOARD_WIDTH - radius} ${HOME_TOP_SECTION_HEIGHT}`,
-          `H ${radius}`,
-          `Q 0 ${HOME_TOP_SECTION_HEIGHT} 0 ${bottomCurveTop}`,
-          'Z',
-        ].join(' ')}
+        d={topSectionPath}
         fill={getHomeTopSectionFill(screenKey)}
         stroke="none"
       />
@@ -1893,7 +2008,7 @@ function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
         ].join(' ')}
         fill="none"
         stroke={getHomeTopSectionStroke(screenKey)}
-        strokeWidth={1}
+        strokeWidth={screenKey === 'quality' ? 0 : 1}
       />
     </G>
   );
@@ -5461,7 +5576,7 @@ export default function App() {
         height="100%"
         viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
         preserveAspectRatio="xMidYMid meet">
-        <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={getDocumentHomeBackgroundColor(screenKey)} />
+        <DocumentHomeBackground screenKey={screenKey} />
         <HomeTopSectionFrame screenKey={screenKey} />
         <AdArea labelX={2} />
 
@@ -5558,6 +5673,11 @@ export default function App() {
               />
             </ClipPath>
           </Defs>
+          {screenKey === 'quality' ? (
+            <>
+              <Rect x={RECENT_IMAGE_AREA_X - 1} y={RECENT_IMAGE_AREA_TOP - 1} width={RECENT_IMAGE_AREA_WIDTH + 2} height={RECENT_IMAGE_AREA_HEIGHT + 2} rx={6} ry={6} fill="none" stroke="#111111" strokeWidth={1} strokeOpacity={0.38} />
+            </>
+          ) : null}
           {albumPhotoRecords[0] ? (
             <SvgImage
               href={{ uri: albumPhotoRecords[0].fileUri }}
@@ -5577,8 +5697,8 @@ export default function App() {
             rx={5}
             ry={5}
             fill="none"
-            stroke={screenKey === 'quality' ? '#D5E3F5' : '#FFFFFF'}
-            strokeWidth={2}
+            stroke={screenKey === 'quality' ? '#111111' : '#FFFFFF'}
+            strokeWidth={screenKey === 'quality' ? 1.2 : 2}
           />
 
           {screen.texts.filter((text) => !isAdAreaDxfText(text)).map((text, index) => (
@@ -5712,7 +5832,7 @@ export default function App() {
             height="100%"
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
-            <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={getDocumentHomeBackgroundColor(activeDocumentScreen)} />
+            <DocumentHomeBackground screenKey={activeDocumentScreen} />
             <HomeTopSectionFrame screenKey={activeDocumentScreen} />
             <AdArea labelX={2} />
 
@@ -5823,6 +5943,11 @@ export default function App() {
                 />
               </ClipPath>
             </Defs>
+            {activeDocumentScreen === 'quality' ? (
+              <>
+                <Rect x={RECENT_IMAGE_AREA_X - 1} y={RECENT_IMAGE_AREA_TOP - 1} width={RECENT_IMAGE_AREA_WIDTH + 2} height={RECENT_IMAGE_AREA_HEIGHT + 2} rx={6} ry={6} fill="none" stroke="#111111" strokeWidth={1} strokeOpacity={0.38} />
+              </>
+            ) : null}
             {albumPhotoRecords[0] ? (
               <SvgImage
                 href={{ uri: albumPhotoRecords[0].fileUri }}
@@ -5842,8 +5967,8 @@ export default function App() {
               rx={5}
               ry={5}
               fill="none"
-              stroke={activeDocumentScreen === 'quality' ? '#D5E3F5' : '#FFFFFF'}
-              strokeWidth={2}
+              stroke={activeDocumentScreen === 'quality' ? '#111111' : '#FFFFFF'}
+              strokeWidth={activeDocumentScreen === 'quality' ? 1.2 : 2}
             />
 
             {documentScreen.texts.filter((text) => !isAdAreaDxfText(text)).map((text, index) => (
@@ -6391,7 +6516,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   qualityLightScreen: {
-    backgroundColor: '#F2F3F5',
+    backgroundColor: '#07111F',
   },
   albumScreen: {
     backgroundColor: '#000000',
