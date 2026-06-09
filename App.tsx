@@ -44,7 +44,6 @@ import Svg, {
   Text as SvgText,
   TSpan,
 } from 'react-native-svg';
-
 const loadingLogo = require('./assets/loading-logo.png');
 const changeIcon = require('./assets/change-icon.png');
 const albumTestImages = [
@@ -131,7 +130,7 @@ import {
   hasRequiredCapturePermissions,
   requestCapturePermissions,
 } from './src/storage/permissions';
-import { loadSelectedSiteName, loadSiteNames, saveSelectedSiteName } from './src/storage/sites';
+import { loadSelectedSiteName, saveSelectedSiteName } from './src/storage/sites';
 import { loadAppSetting, saveAppSetting } from './src/storage/settings';
 
 const BOARD_WIDTH = 360;
@@ -203,8 +202,9 @@ const SHARE_BUTTON_WIDTH = 90;
 const SHARE_BUTTON_HEIGHT = 25;
 const SHARE_BUTTON_X = RECENT_IMAGE_AREA_X + RECENT_IMAGE_AREA_WIDTH - 15 - SHARE_BUTTON_WIDTH;
 const SHARE_BUTTON_Y = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT - 15 - SHARE_BUTTON_HEIGHT;
-const SHARE_BUTTON_LABEL = '\uACF5\uC720\uD558\uAE30';
+const SHARE_BUTTON_LABEL = '\uC0AC\uC9C4\uACF5\uC720';
 const BOARD_TYPE_HINT_LABEL = '\uACF5\uC885\uCE78\uC744 \uC120\uD0DD\uD558\uBA74 \uBCF4\uB4DC\uD310 \uC885\uB958\uB97C \uC120\uD0DD\uD560\uC218 \uC788\uC2B5\uB2C8\uB2E4.';
+const SYMBOL_BOARD_HINT_LABEL = '\uBD80\uD638\uBCC4\uB85C \uBCF4\uB4DC\uD310\uC744 \uC800\uC7A5\uD558\uACE0, \uBD88\uB7EC\uC62C \uC218 \uC788\uC2B5\uB2C8\uB2E4.';
 const BOARD_TYPE_HINT_Y = HOME_TOP_SECTION_HEIGHT - 10;
 const FOOTER_ACTION_BUTTON_TOP = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT + 10;
 const FOOTER_ACTION_BUTTONS = [
@@ -212,6 +212,17 @@ const FOOTER_ACTION_BUTTONS = [
   { key: 'app-share', label: '\uC571\uACF5\uC720', x: (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2 },
   { key: 'remove-ad', label: 'AD\uC81C\uAC70', x: BOARD_WIDTH - 20 - PRIMARY_ACTION_BUTTON_WIDTH },
 ];
+const ALBUM_ACTION_BUTTON_TOP = 685;
+const ALBUM_ACTION_BUTTON_WIDTH = 75;
+const ALBUM_ACTION_BUTTON_HEIGHT = 30;
+const ALBUM_ACTION_BUTTON_GAP = 10;
+const ALBUM_ACTION_BUTTON_LEFT = 20;
+const ALBUM_ACTION_BUTTONS = [
+  { key: 'select-mode', label: '\uC120\uD0DD', x: ALBUM_ACTION_BUTTON_LEFT },
+  { key: 'home', label: '\uD648', x: ALBUM_ACTION_BUTTON_LEFT + (ALBUM_ACTION_BUTTON_WIDTH + ALBUM_ACTION_BUTTON_GAP) },
+  { key: 'delete', label: '\uC0AD\uC81C', x: ALBUM_ACTION_BUTTON_LEFT + (ALBUM_ACTION_BUTTON_WIDTH + ALBUM_ACTION_BUTTON_GAP) * 2 },
+  { key: 'share', label: '\uACF5\uC720', x: ALBUM_ACTION_BUTTON_LEFT + (ALBUM_ACTION_BUTTON_WIDTH + ALBUM_ACTION_BUTTON_GAP) * 3 },
+] as const;
 const HOME_SIDE_BUTTON_WIDTH = 45;
 const HOME_SIDE_BUTTON_HEIGHT = 35;
 const HOME_SIDE_BUTTON_RADIUS = 5;
@@ -1205,9 +1216,47 @@ function isModooPhotoFileName(fileName: string) {
   return /^modoo_\d{6}_\d{5}_.+_.+\.(jpe?g|png)$/i.test(fileName);
 }
 
-function getAlbumDisplayPhotos(records: PhotoRecord[]): AlbumDisplayPhoto[] {
+function getSiteNameFromPhotoFileName(fileName: string) {
+  if (!isModooPhotoFileName(fileName)) {
+    return null;
+  }
+
+  const baseName = fileName.replace(/\.(jpe?g|png)$/i, '');
+  const parts = baseName.split('_');
+  const siteName = parts.slice(4).join('_').trim();
+
+  return siteName || null;
+}
+
+function getPhotoRecordSiteName(photo: PhotoRecord) {
+  return getSiteNameFromPhotoFileName(photo.fileName) ?? photo.siteName?.trim() ?? null;
+}
+
+function getSiteNamesFromPhotoRecords(records: PhotoRecord[]) {
+  const seenSiteNames = new Set<string>();
+  const siteNamesFromPhotos: string[] = [];
+
+  records
+    .filter((photo) => isModooPhotoFileName(photo.fileName))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .forEach((photo) => {
+      const siteName = getPhotoRecordSiteName(photo);
+
+      if (!siteName || seenSiteNames.has(siteName)) {
+        return;
+      }
+
+      seenSiteNames.add(siteName);
+      siteNamesFromPhotos.push(siteName);
+    });
+
+  return siteNamesFromPhotos;
+}
+
+function getAlbumDisplayPhotos(records: PhotoRecord[], siteNameFilter: string | null = null): AlbumDisplayPhoto[] {
   const savedPhotos = records
     .filter((photo) => isModooPhotoFileName(photo.fileName))
+    .filter((photo) => !siteNameFilter || getPhotoRecordSiteName(photo) === siteNameFilter)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     .map((photo) => ({
       key: `saved-${photo.id}`,
@@ -2478,6 +2527,7 @@ export default function App() {
   const [selectedSymbolRecordIds, setSelectedSymbolRecordIds] = useState<number[]>([]);
   const [siteNames, setSiteNames] = useState<string[]>([]);
   const [selectedSiteName, setSelectedSiteName] = useState<string | null>(null);
+  const [albumSiteNameFilter, setAlbumSiteNameFilter] = useState<string | null>(null);
   const [albumPhotoRecords, setAlbumPhotoRecords] = useState<PhotoRecord[]>([]);
   const [albumSelectionMode, setAlbumSelectionMode] = useState(false);
   const [selectedAlbumPhotoIds, setSelectedAlbumPhotoIds] = useState<number[]>([]);
@@ -2487,6 +2537,7 @@ export default function App() {
   const [heroTransition, setHeroTransition] = useState<HeroTransitionState | null>(null);
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
   const [capturedCameraPhotoUri, setCapturedCameraPhotoUri] = useState<string | null>(null);
+  const [detailDeleteToastVisible, setDetailDeleteToastVisible] = useState(false);
   const [documentSwipePreviewScreen, setDocumentSwipePreviewScreen] = useState<DocumentScreenKey | null>(null);
   const [documentSwipePreviewDirection, setDocumentSwipePreviewDirection] = useState<'previous' | 'next' | null>(null);
   const [noticeWebViewErrorShown, setNoticeWebViewErrorShown] = useState(false);
@@ -2504,6 +2555,7 @@ export default function App() {
   const isDetailThumbAutoScrolling = useRef(false);
   const suppressNextDetailThumbAutoCenter = useRef(false);
   const detailThumbAutoScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const detailDeleteToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const documentSwipeStart = useRef<{ x: number; y: number; time: number } | null>(null);
   const documentSlideX = useRef(new Animated.Value(0)).current;
   const heroX = useSharedValue(0);
@@ -2668,7 +2720,7 @@ export default function App() {
       return;
     }
 
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
     const currentIndex = albumDisplayPhotos.findIndex((photo) => photo.key === selectedAlbumDisplayPhoto.key);
     const nextIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
     const nextPhoto = albumDisplayPhotos[nextIndex];
@@ -2697,7 +2749,7 @@ export default function App() {
     detailThumbStripRef.current?.scrollTo({ x: targetX, y: 0, animated });
   }
   function getSelectedDetailPhotoIndex() {
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
     const selectedKey = detailThumbCurrentKey.current ?? selectedAlbumDisplayPhoto?.key;
 
     return albumDisplayPhotos.findIndex((photo) => photo.key === selectedKey);
@@ -2712,7 +2764,7 @@ export default function App() {
     centerDetailThumbAtIndex(selectedIndex, false, translationX);
   }
   function showDetailPhoto(photo: AlbumDisplayPhoto, shouldCenterThumb = true) {
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
     const photoIndex = albumDisplayPhotos.findIndex((item) => item.key === photo.key);
 
     detailThumbCurrentKey.current = photo.key;
@@ -2733,7 +2785,7 @@ export default function App() {
     detailBaseTranslateY.value = 0;
   }
   function showDetailPhotoByIndex(index: number, shouldCenterThumb = true) {
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
     const nextPhoto = albumDisplayPhotos[index];
 
     if (!nextPhoto || detailThumbCurrentKey.current === nextPhoto.key) {
@@ -2752,7 +2804,7 @@ export default function App() {
     showDetailPhotoByIndex(nextIndex, false);
   }
   function snapDetailThumbStrip(offsetX: number) {
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
 
     if (albumDisplayPhotos.length === 0) {
       return;
@@ -2934,32 +2986,15 @@ export default function App() {
   }, [activeScreen, lastDocumentScreen]);
 
   useEffect(() => {
-    if (activeScreen !== 'siteSelect') {
-      return undefined;
-    }
-
-    let isMounted = true;
-
-    loadSiteNames()
-      .then((names) => {
-        if (isMounted) {
-          setSiteNames(names);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error('Failed to load site names.', error);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [activeScreen]);
-
-  useEffect(() => {
-    if (activeScreen !== 'album') {
+    if (activeScreen !== 'album' && activeScreen !== 'siteSelect') {
       setAlbumSelectionMode(false);
       setSelectedAlbumPhotoIds([]);
       return undefined;
+    }
+
+    if (activeScreen !== 'album') {
+      setAlbumSelectionMode(false);
+      setSelectedAlbumPhotoIds([]);
     }
 
     let isMounted = true;
@@ -2979,6 +3014,10 @@ export default function App() {
       isMounted = false;
     };
   }, [activeScreen]);
+
+  useEffect(() => {
+    setSiteNames(getSiteNamesFromPhotoRecords(albumPhotoRecords));
+  }, [albumPhotoRecords]);
 
   useEffect(() => {
     if (!activeDocumentScreen) {
@@ -3052,7 +3091,7 @@ export default function App() {
       return;
     }
 
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
     const selectedIndex = albumDisplayPhotos.findIndex((photo) => photo.key === selectedAlbumDisplayPhoto.key);
 
     if (selectedIndex < 0) {
@@ -3112,13 +3151,16 @@ export default function App() {
       setActiveScreen(PHOTO_SCREEN_BY_DOCUMENT[screenKey]);
     })();
   };
-  const openAlbumScreen = () => {
+  const openAlbumScreen = (resetSiteFilter = true) => {
     void (async () => {
       const hasPermissions = await ensureCapturePermissions();
       if (!hasPermissions) {
         return;
       }
 
+      if (resetSiteFilter) {
+        setAlbumSiteNameFilter(null);
+      }
       setActiveScreen('album');
     })();
   };
@@ -3337,7 +3379,7 @@ export default function App() {
     }
   };
   const getAlbumPhotoTargetRect = (photo: AlbumDisplayPhoto): ScreenRect | null => {
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
     const photoIndex = albumDisplayPhotos.findIndex((item) => item.key === photo.key);
 
     if (photoIndex < 0) {
@@ -3508,6 +3550,17 @@ export default function App() {
       runOnJS(startHeroClose)();
     });
   };
+  const showDetailDeleteToast = () => {
+    if (detailDeleteToastTimer.current) {
+      clearTimeout(detailDeleteToastTimer.current);
+    }
+
+    setDetailDeleteToastVisible(true);
+    detailDeleteToastTimer.current = setTimeout(() => {
+      setDetailDeleteToastVisible(false);
+      detailDeleteToastTimer.current = null;
+    }, 2000);
+  };
   const deleteSelectedPhoto = () => {
     if (!selectedPhotoRecord) {
       return;
@@ -3518,6 +3571,7 @@ export default function App() {
     setSelectedAlbumDisplayPhoto(null);
     setAlbumPhotoRecords((previous) => previous.filter((photo) => photo.id !== photoToDelete.id));
     setActiveScreen('album');
+    showDetailDeleteToast();
 
     void deletePhotoRecords([photoToDelete.id])
       .then(async () => {
@@ -3566,6 +3620,17 @@ export default function App() {
             style={styles.heroImage}
           />
         </Reanimated.View>
+      </View>
+    );
+  };
+  const renderDetailDeleteToast = () => {
+    if (!detailDeleteToastVisible) {
+      return null;
+    }
+
+    return (
+      <View pointerEvents="none" style={styles.detailDeleteToast}>
+        <Text style={styles.detailDeleteToastText}>{'\uC0AD\uC81C\uB418\uC5C8\uC2B5\uB2C8\uB2E4.'}</Text>
       </View>
     );
   };
@@ -4019,21 +4084,8 @@ export default function App() {
       });
   };
   const applySiteName = (siteName: string) => {
-    setSelectedSiteName(siteName);
-    setDraftValuesByScreen((previous) => ({
-      ...previous,
-      [lastDocumentScreen]: {
-        ...previous[lastDocumentScreen],
-        siteName,
-      },
-    }));
+    setAlbumSiteNameFilter(siteName);
     setActiveScreen('album');
-
-    void updateBoardDraftValue(lastDocumentScreen, 'siteName', siteName)
-      .then(() => saveSelectedSiteName(siteName))
-      .catch((error: unknown) => {
-        console.error('Failed to apply site name.', error);
-      });
   };
 
   if (activeScreen === 'boardSelect') {
@@ -4211,7 +4263,7 @@ export default function App() {
               alignmentBaseline="central">
               Admob banner
             </SvgText>
-            <G onPress={openAlbumScreen}>
+            <G onPress={() => openAlbumScreen()}>
               <CapsuleRect x={albumButtonX} y={BOARD_SELECT_HOME_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
               <SvgText
                 x={albumButtonX + PRIMARY_ACTION_BUTTON_WIDTH / 2}
@@ -4255,7 +4307,7 @@ export default function App() {
               }}>
               <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
                 <CapsuleRect x={0} y={0} width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} />
-                <SvgText x={10} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="start" alignmentBaseline="central">
+                <SvgText x={SITE_SELECT_FIXED_CAPSULE_WIDTH / 2} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
                   {'\uC804\uCCB4\uBCF4\uAE30'}
                 </SvgText>
               </Svg>
@@ -4274,7 +4326,7 @@ export default function App() {
                 onPress={() => applySiteName(siteName)}>
                 <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
                   <CapsuleRect x={0} y={0} width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} />
-                  <SvgText x={10} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="start" alignmentBaseline="central">
+                  <SvgText x={SITE_SELECT_FIXED_CAPSULE_WIDTH / 2} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                     {siteName}
                   </SvgText>
                 </Svg>
@@ -4283,7 +4335,7 @@ export default function App() {
           </ScrollView>
           <Pressable
             style={boardPressableStyle(albumButtonX, BOARD_SELECT_HOME_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
-            onPress={openAlbumScreen}
+            onPress={() => openAlbumScreen()}
           >
             <View style={styles.touchTarget} />
           </Pressable>
@@ -4781,7 +4833,7 @@ export default function App() {
   }
 
   if (activeScreen === 'album') {
-    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const albumDisplayPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
 
     return (
       <View style={styles.qualityScreen}>
@@ -4813,59 +4865,57 @@ export default function App() {
                 fontWeight="700"
                 textAnchor="start"
                 alignmentBaseline="central">
-                {selectedSiteName || '현장명'}
+                {albumSiteNameFilter ?? '\uC804\uCCB4\uBCF4\uAE30'}
               </SvgText>
               <G onPress={() => setActiveScreen('siteSelect')}>
                 <CapsuleRect x={ALBUM_SITE_SELECT_CAPSULE.x} y={ALBUM_SITE_SELECT_CAPSULE.y} width={ALBUM_SITE_SELECT_CAPSULE.width} height={ALBUM_SITE_SELECT_CAPSULE.height} radius={ALBUM_SITE_SELECT_CAPSULE.height / 2} />
               </G>
               <SvgText
-                x={ALBUM_SITE_SELECT_CAPSULE.x + 8}
+                x={ALBUM_SITE_SELECT_CAPSULE.x + ALBUM_SITE_SELECT_CAPSULE.width / 2}
                 y={ALBUM_SITE_SELECT_CAPSULE.y + ALBUM_SITE_SELECT_CAPSULE.height / 2}
                 fill="#000000"
                 fontSize={16}
                 fontWeight="700"
-                textAnchor="start"
+                textAnchor="middle"
                 alignmentBaseline="central">
-                현장선택
+                {'\uD604\uC7A5\uC120\uD0DD'}
               </SvgText>
             </G>
 
-            {FOOTER_ACTION_BUTTONS.map((button) => (
+            {ALBUM_ACTION_BUTTONS.map((button) => (
               <G
                 key={`album-footer-action-${button.key}`}
                 onPress={
-                  button.key === 'notice'
+                  button.key === 'select-mode'
                     ? toggleAlbumSelectionMode
-                    : button.key === 'app-share'
+                    : button.key === 'home'
                       ? goHome
-                      : deleteSelectedAlbumPhotos
+                      : button.key === 'delete'
+                        ? deleteSelectedAlbumPhotos
+                        : shareSelectedAlbumPhotos
                 }>
-                <CapsuleRect x={button.x} y={FOOTER_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} />
-                {button.key === 'notice' && albumSelectionMode ? (
+                <CapsuleRect x={button.x} y={ALBUM_ACTION_BUTTON_TOP} width={ALBUM_ACTION_BUTTON_WIDTH} height={ALBUM_ACTION_BUTTON_HEIGHT} radius={ALBUM_ACTION_BUTTON_HEIGHT / 2} />
+                {button.key === 'select-mode' && albumSelectionMode ? (
                   <Rect
                     x={button.x}
-                    y={FOOTER_ACTION_BUTTON_TOP}
-                    width={PRIMARY_ACTION_BUTTON_WIDTH}
-                    height={PRIMARY_ACTION_BUTTON_HEIGHT}
-                    rx={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                    ry={PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                    y={ALBUM_ACTION_BUTTON_TOP}
+                    width={ALBUM_ACTION_BUTTON_WIDTH}
+                    height={ALBUM_ACTION_BUTTON_HEIGHT}
+                    rx={ALBUM_ACTION_BUTTON_HEIGHT / 2}
+                    ry={ALBUM_ACTION_BUTTON_HEIGHT / 2}
                     fill="#C6F35E"
                     opacity={0.45}
                   />
                 ) : null}
                 <SvgText
-                  x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
-                  y={FOOTER_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
+                  x={button.x + ALBUM_ACTION_BUTTON_WIDTH / 2}
+                  y={ALBUM_ACTION_BUTTON_TOP + ALBUM_ACTION_BUTTON_HEIGHT / 2}
                   fill="#000000"
                   fontSize={16}
                   fontWeight="700"
                   textAnchor="middle"
                   alignmentBaseline="central">
-                  {button.key === 'notice'
-                    ? '선택모드'
-                    : button.key === 'remove-ad'
-                      ? '삭제하기'
-                      : '홈'}
+                  {button.label}
                 </SvgText>
               </G>
             ))}
@@ -4878,7 +4928,7 @@ export default function App() {
                 0,
                 ALBUM_GRID_TOP,
                 BOARD_WIDTH,
-                ALBUM_GRID_BOTTOM - ALBUM_GRID_TOP,
+                ALBUM_ACTION_BUTTON_TOP - ALBUM_GRID_TOP - 10,
                 qualityScale,
               ),
             ]}
@@ -4947,60 +4997,38 @@ export default function App() {
               );
             })}
           </ScrollView>
-          <Svg
-            pointerEvents="none"
-            width="100%"
-            height="100%"
-            viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
-            preserveAspectRatio="xMidYMid meet"
-            style={styles.albumShareLayer}>
-            <CapsuleRect x={SHARE_BUTTON_X} y={SHARE_BUTTON_Y} width={SHARE_BUTTON_WIDTH} height={SHARE_BUTTON_HEIGHT} radius={SHARE_BUTTON_HEIGHT / 2} />
-            <SvgText
-              x={SHARE_BUTTON_X + SHARE_BUTTON_WIDTH / 2}
-              y={SHARE_BUTTON_Y + SHARE_BUTTON_HEIGHT / 2}
-              fill="#000000"
-              fontSize={16}
-              fontWeight="700"
-              textAnchor="middle"
-              alignmentBaseline="central">
-              {SHARE_BUTTON_LABEL}
-            </SvgText>
-          </Svg>
-          <Pressable
-            style={boardPressableStyle(SHARE_BUTTON_X, SHARE_BUTTON_Y, SHARE_BUTTON_WIDTH, SHARE_BUTTON_HEIGHT, qualityScale)}
-            onPress={shareSelectedAlbumPhotos}
-          >
-            <View style={styles.touchTarget} />
-          </Pressable>
           <Pressable
             style={boardPressableStyle(ALBUM_SITE_SELECT_CAPSULE.x, ALBUM_SITE_SELECT_CAPSULE.y, ALBUM_SITE_SELECT_CAPSULE.width, ALBUM_SITE_SELECT_CAPSULE.height, qualityScale)}
             onPress={() => setActiveScreen('siteSelect')}
           >
             <View style={styles.touchTarget} />
           </Pressable>
-          {FOOTER_ACTION_BUTTONS.map((button) => (
+          {ALBUM_ACTION_BUTTONS.map((button) => (
             <Pressable
               key={`album-footer-action-pressable-${button.key}`}
-              style={boardPressableStyle(button.x, FOOTER_ACTION_BUTTON_TOP, PRIMARY_ACTION_BUTTON_WIDTH, PRIMARY_ACTION_BUTTON_HEIGHT, qualityScale)}
+              style={boardPressableStyle(button.x, ALBUM_ACTION_BUTTON_TOP, ALBUM_ACTION_BUTTON_WIDTH, ALBUM_ACTION_BUTTON_HEIGHT, qualityScale)}
               onPress={
-                button.key === 'notice'
+                button.key === 'select-mode'
                   ? toggleAlbumSelectionMode
-                  : button.key === 'app-share'
+                  : button.key === 'home'
                     ? goHome
-                    : deleteSelectedAlbumPhotos
+                    : button.key === 'delete'
+                      ? deleteSelectedAlbumPhotos
+                      : shareSelectedAlbumPhotos
               }
             >
-            <View style={styles.touchTarget} />
-          </Pressable>
+              <View style={styles.touchTarget} />
+            </Pressable>
           ))}
           {renderHeroOverlay()}
+          {renderDetailDeleteToast()}
         </View>
       </View>
     );
   }
 
   if (activeScreen === 'detailView') {
-    const detailAlbumPhotos = getAlbumDisplayPhotos(albumPhotoRecords);
+    const detailAlbumPhotos = getAlbumDisplayPhotos(albumPhotoRecords, albumSiteNameFilter);
     const detailCurrentIndex = selectedAlbumDisplayPhoto
       ? detailAlbumPhotos.findIndex((photo) => photo.key === selectedAlbumDisplayPhoto.key)
       : -1;
@@ -5144,9 +5172,9 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="none" />
-            <CapsuleButton label="삭제하기" {...HOME_BUTTON} x={20} onPress={deleteSelectedPhoto} />
+            <CapsuleButton label={'\uC0AD\uC81C'} {...HOME_BUTTON} x={20} onPress={deleteSelectedPhoto} />
             <CapsuleButton label="닫기" {...HOME_BUTTON} onPress={closeDetailView} />
-            <CapsuleButton label="사진공유" {...HOME_BUTTON} x={BOARD_WIDTH - 20 - HOME_BUTTON.width} onPress={shareSelectedPhoto} />
+            <CapsuleButton label={'\uACF5\uC720'} {...HOME_BUTTON} x={BOARD_WIDTH - 20 - HOME_BUTTON.width} onPress={shareSelectedPhoto} />
           </Svg>
           <Pressable
             style={boardPressableStyle(20, HOME_BUTTON.y, HOME_BUTTON.width, HOME_BUTTON.height, scale)}
@@ -5369,6 +5397,11 @@ export default function App() {
         {screenKey === 'quality' ? (
           <SvgText x={BOARD_WIDTH / 2} y={BOARD_TYPE_HINT_Y} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
             {BOARD_TYPE_HINT_LABEL}
+          </SvgText>
+        ) : null}
+        {isRebarDocumentScreen(screenKey) ? (
+          <SvgText x={BOARD_WIDTH / 2} y={BOARD_TYPE_HINT_Y} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+            {SYMBOL_BOARD_HINT_LABEL}
           </SvgText>
         ) : null}
 
@@ -5642,6 +5675,17 @@ export default function App() {
                 {BOARD_TYPE_HINT_LABEL}
               </SvgText>
             ) : null}
+            {isRebarDocumentScreen(activeDocumentScreen) ? (
+              <SvgText
+                x={BOARD_WIDTH / 2}
+                y={BOARD_TYPE_HINT_Y}
+                fill="#000000"
+                fontSize={14}
+                textAnchor="middle"
+                alignmentBaseline="central">
+                {SYMBOL_BOARD_HINT_LABEL}
+              </SvgText>
+            ) : null}
 
             {PRIMARY_ACTION_BUTTONS.map((button) => (
               <G key={`primary-action-${button.key}`}>
@@ -5819,6 +5863,12 @@ export default function App() {
                 </Pressable>
               ))
             : null}
+          <Pressable
+            style={boardPressableStyle(SHARE_BUTTON_X, SHARE_BUTTON_Y, SHARE_BUTTON_WIDTH, SHARE_BUTTON_HEIGHT, qualityScale)}
+            onPress={shareFirstAlbumPhoto}
+          >
+            <View style={styles.touchTarget} />
+          </Pressable>
           {HOME_SIDE_ACTION_BUTTONS.map((button) => (
             <Pressable
               key={`side-action-pressable-${button.key}`}
@@ -6139,6 +6189,26 @@ const styles = StyleSheet.create({
     elevation: 10,
     height: 2,
     backgroundColor: '#ffffff',
+  },
+  detailDeleteToast: {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    transform: [{ translateX: -90 }, { translateY: -24 }],
+    width: 180,
+    minHeight: 48,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 30,
+    elevation: 30,
+  },
+  detailDeleteToastText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   albumGridScroll: {
     position: 'absolute',
