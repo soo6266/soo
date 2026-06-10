@@ -590,6 +590,9 @@ const RECENT_LIST_DELETE_X = RECENT_LIST_CAPSULE_X + RECENT_LIST_CAPSULE_WIDTH +
 const RECENT_LIST_DELETE_WIDTH = 50;
 const RECENT_LIST_ROW_HEIGHT = 30;
 const RECENT_LIST_ROW_GAP = 10;
+const PICKER_LIST_MIN_CAPSULE_WIDTH = 150;
+const PICKER_LIST_CAPSULE_PADDING_X = 10;
+const PICKER_LIST_DELETE_GAP = 10;
 const SYMBOL_LIST_TOP = BOARD_PICKER_TITLE_AREA_BOTTOM + 20;
 const SYMBOL_LIST_BOTTOM = BOARD_SELECT_SECTION_HEIGHT - 10;
 const SYMBOL_LIST_HEIGHT = SYMBOL_LIST_BOTTOM - SYMBOL_LIST_TOP;
@@ -1209,6 +1212,25 @@ function estimateRecentRecordCapsuleWidth(label: string) {
       RECENT_RECORD_CAPSULE_MIN_WIDTH,
       estimatedTextWidth + RECENT_RECORD_CAPSULE_PADDING_X * 2,
     ),
+  );
+}
+
+function estimatePickerListCapsuleWidth(label: string, maxWidth: number) {
+  const estimatedTextWidth = label.length * RECENT_RECORD_CAPSULE_TEXT_WIDTH_FACTOR;
+
+  return Math.min(
+    maxWidth,
+    Math.max(
+      PICKER_LIST_MIN_CAPSULE_WIDTH,
+      estimatedTextWidth + PICKER_LIST_CAPSULE_PADDING_X * 2,
+    ),
+  );
+}
+
+function getMaxPickerListCapsuleWidth(labels: string[], maxWidth: number) {
+  return labels.reduce(
+    (max, label) => Math.max(max, estimatePickerListCapsuleWidth(label, maxWidth)),
+    PICKER_LIST_MIN_CAPSULE_WIDTH,
   );
 }
 
@@ -3479,6 +3501,21 @@ export default function App() {
   }, [activeScreen, lastDocumentScreen]);
 
   useEffect(() => {
+    if (activeScreen !== 'siteSelect') {
+      return undefined;
+    }
+
+    const backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setActiveScreen('album');
+      return true;
+    });
+
+    return () => {
+      backSubscription.remove();
+    };
+  }, [activeScreen]);
+
+  useEffect(() => {
     if (activeScreen !== 'detailView') {
       return undefined;
     }
@@ -4616,6 +4653,11 @@ export default function App() {
 
   if (activeScreen === 'siteSelect') {
     const albumButtonX = (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2;
+    const siteSelectCapsuleWidth = getMaxPickerListCapsuleWidth(
+      ['\uC804\uCCB4\uBCF4\uAE30', ...siteNames],
+      SITE_SELECT_FIXED_CAPSULE_WIDTH,
+    );
+    const siteSelectCapsuleHeight = SITE_SELECT_FIXED_CAPSULE_HEIGHT;
 
     return (
       <View style={styles.qualityScreen}>
@@ -4670,10 +4712,10 @@ export default function App() {
             showsVerticalScrollIndicator={false}>
             <Pressable
               style={[
-                styles.siteSelectCapsulePressable,
-                {
-                  width: SITE_SELECT_FIXED_CAPSULE_WIDTH * qualityScale,
-                  height: SITE_SELECT_FIXED_CAPSULE_HEIGHT * qualityScale,
+                  styles.siteSelectCapsulePressable,
+                  {
+                  width: siteSelectCapsuleWidth * qualityScale,
+                  height: siteSelectCapsuleHeight * qualityScale,
                   marginBottom: SITE_SELECT_CAPSULE_ROW_GAP * qualityScale,
                 },
               ]}
@@ -4681,9 +4723,9 @@ export default function App() {
                 setSelectedSiteName(null);
                 openAlbumScreen();
               }}>
-              <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
-                <ListButtonRect width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={10} strokeWidth={1} />
-                <SvgText x={SITE_SELECT_FIXED_CAPSULE_WIDTH / 2} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
+              <Svg width="100%" height="100%" viewBox={`0 0 ${siteSelectCapsuleWidth} ${siteSelectCapsuleHeight}`}>
+                <ListButtonRect width={siteSelectCapsuleWidth} height={siteSelectCapsuleHeight} radius={10} strokeWidth={1} />
+                <SvgText x={siteSelectCapsuleWidth / 2} y={siteSelectCapsuleHeight / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
                   {'\uC804\uCCB4\uBCF4\uAE30'}
                 </SvgText>
               </Svg>
@@ -4694,15 +4736,15 @@ export default function App() {
                 style={[
                   styles.siteSelectCapsulePressable,
                   {
-                    width: SITE_SELECT_FIXED_CAPSULE_WIDTH * qualityScale,
-                    height: SITE_SELECT_FIXED_CAPSULE_HEIGHT * qualityScale,
+                    width: siteSelectCapsuleWidth * qualityScale,
+                    height: siteSelectCapsuleHeight * qualityScale,
                     marginBottom: SITE_SELECT_CAPSULE_ROW_GAP * qualityScale,
                   },
                 ]}
                 onPress={() => applySiteName(siteName)}>
-                <Svg width="100%" height="100%" viewBox={`0 0 ${SITE_SELECT_FIXED_CAPSULE_WIDTH} ${SITE_SELECT_FIXED_CAPSULE_HEIGHT}`}>
-                  <ListButtonRect width={SITE_SELECT_FIXED_CAPSULE_WIDTH} height={SITE_SELECT_FIXED_CAPSULE_HEIGHT} radius={10} strokeWidth={1} />
-                  <SvgText x={SITE_SELECT_FIXED_CAPSULE_WIDTH / 2} y={SITE_SELECT_FIXED_CAPSULE_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+                <Svg width="100%" height="100%" viewBox={`0 0 ${siteSelectCapsuleWidth} ${siteSelectCapsuleHeight}`}>
+                  <ListButtonRect width={siteSelectCapsuleWidth} height={siteSelectCapsuleHeight} radius={10} strokeWidth={1} />
+                  <SvgText x={siteSelectCapsuleWidth / 2} y={siteSelectCapsuleHeight / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                     {siteName}
                   </SvgText>
                 </Svg>
@@ -4732,6 +4774,12 @@ export default function App() {
     const recentTitleFieldName = recentRecordsFieldKey ? FIELD_LABELS[recentRecordsFieldKey] : '';
     const recentTitleBoardName = DOCUMENT_SCREENS[lastDocumentScreen].title;
     const homeButtonX = (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2;
+    const recentRecordLabels = displayedRecentRecords.map((record) => getRecentRecordDisplayLabel(record, recentRecordsFieldKey));
+    const recentListMaxCapsuleWidth = BOARD_WIDTH - 20 * 2 - PICKER_LIST_DELETE_GAP - RECENT_LIST_DELETE_WIDTH;
+    const recentListCapsuleWidth = getMaxPickerListCapsuleWidth(recentRecordLabels, recentListMaxCapsuleWidth);
+    const recentListGroupWidth = recentListCapsuleWidth + PICKER_LIST_DELETE_GAP + RECENT_LIST_DELETE_WIDTH;
+    const recentListCapsuleX = (BOARD_WIDTH - recentListGroupWidth) / 2;
+    const recentListDeleteX = recentListCapsuleX + recentListCapsuleWidth + PICKER_LIST_DELETE_GAP;
 
     return (
       <View style={styles.qualityScreen}>
@@ -4803,13 +4851,6 @@ export default function App() {
             showsVerticalScrollIndicator={false}>
             {displayedRecentRecords.map((record) => {
               const label = getRecentRecordDisplayLabel(record, recentRecordsFieldKey);
-              const listCapsuleX = recentRecordsFieldKey === 'location'
-                ? RECENT_LIST_LOCATION_CAPSULE_X
-                : RECENT_LIST_CAPSULE_X;
-              const listCapsuleWidth = recentRecordsFieldKey === 'location'
-                ? RECENT_LIST_LOCATION_CAPSULE_WIDTH
-                : RECENT_LIST_CAPSULE_WIDTH;
-              const listDeleteX = listCapsuleX + listCapsuleWidth + RECENT_LIST_DELETE_GAP;
 
               return (
                 <View
@@ -4824,15 +4865,15 @@ export default function App() {
                   <Pressable
                     style={{
                       position: 'absolute',
-                      left: listCapsuleX * qualityScale,
+                      left: recentListCapsuleX * qualityScale,
                       top: 0,
-                      width: listCapsuleWidth * qualityScale,
+                      width: recentListCapsuleWidth * qualityScale,
                       height: RECENT_LIST_ROW_HEIGHT * qualityScale,
                     }}
                     onPress={() => applyRecentRecord(record)}>
-                    <Svg width="100%" height="100%" viewBox={`0 0 ${listCapsuleWidth} ${RECENT_LIST_ROW_HEIGHT}`}>
-                      <ListButtonRect width={listCapsuleWidth} height={RECENT_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
-                      <SvgText x={listCapsuleWidth / 2} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+                    <Svg width="100%" height="100%" viewBox={`0 0 ${recentListCapsuleWidth} ${RECENT_LIST_ROW_HEIGHT}`}>
+                      <ListButtonRect width={recentListCapsuleWidth} height={RECENT_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
+                      <SvgText x={recentListCapsuleWidth / 2} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                         {label}
                       </SvgText>
                     </Svg>
@@ -4840,7 +4881,7 @@ export default function App() {
                   <Pressable
                     style={{
                       position: 'absolute',
-                      left: listDeleteX * qualityScale,
+                      left: recentListDeleteX * qualityScale,
                       top: 0,
                       width: RECENT_LIST_DELETE_WIDTH * qualityScale,
                       height: RECENT_LIST_ROW_HEIGHT * qualityScale,
@@ -4871,6 +4912,12 @@ export default function App() {
   if (activeScreen === 'symbolList') {
     const symbolTitleBoardName = DOCUMENT_SCREENS[lastDocumentScreen].title;
     const homeButtonX = (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2;
+    const symbolRecordLabels = symbolRecords.map((record) => record.symbolName);
+    const symbolListMaxCapsuleWidth = BOARD_WIDTH - 20 * 2 - PICKER_LIST_DELETE_GAP - SYMBOL_LIST_DELETE_WIDTH;
+    const symbolListCapsuleWidth = getMaxPickerListCapsuleWidth(symbolRecordLabels, symbolListMaxCapsuleWidth);
+    const symbolListGroupWidth = symbolListCapsuleWidth + PICKER_LIST_DELETE_GAP + SYMBOL_LIST_DELETE_WIDTH;
+    const symbolListCapsuleX = (BOARD_WIDTH - symbolListGroupWidth) / 2;
+    const symbolListDeleteX = symbolListCapsuleX + symbolListCapsuleWidth + PICKER_LIST_DELETE_GAP;
 
     return (
       <View style={styles.qualityScreen}>
@@ -4951,17 +4998,17 @@ export default function App() {
                   },
                 ]}>
                 <Pressable
-                  style={{
-                    position: 'absolute',
-                    left: SYMBOL_LIST_CAPSULE_X * qualityScale,
+                    style={{
+                      position: 'absolute',
+                    left: symbolListCapsuleX * qualityScale,
                     top: 0,
-                    width: SYMBOL_LIST_CAPSULE_WIDTH * qualityScale,
+                    width: symbolListCapsuleWidth * qualityScale,
                     height: SYMBOL_LIST_ROW_HEIGHT * qualityScale,
                   }}
                   onPress={() => applySymbolRecord(record)}>
-                  <Svg width="100%" height="100%" viewBox={`0 0 ${SYMBOL_LIST_CAPSULE_WIDTH} ${SYMBOL_LIST_ROW_HEIGHT}`}>
-                    <ListButtonRect width={SYMBOL_LIST_CAPSULE_WIDTH} height={SYMBOL_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
-                    <SvgText x={SYMBOL_LIST_CAPSULE_WIDTH / 2} y={SYMBOL_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+                  <Svg width="100%" height="100%" viewBox={`0 0 ${symbolListCapsuleWidth} ${SYMBOL_LIST_ROW_HEIGHT}`}>
+                    <ListButtonRect width={symbolListCapsuleWidth} height={SYMBOL_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
+                    <SvgText x={symbolListCapsuleWidth / 2} y={SYMBOL_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                       {record.symbolName}
                     </SvgText>
                   </Svg>
@@ -4969,7 +5016,7 @@ export default function App() {
                 <Pressable
                   style={{
                     position: 'absolute',
-                    left: SYMBOL_LIST_DELETE_X * qualityScale,
+                    left: symbolListDeleteX * qualityScale,
                     top: 0,
                     width: SYMBOL_LIST_DELETE_WIDTH * qualityScale,
                     height: SYMBOL_LIST_ROW_HEIGHT * qualityScale,
