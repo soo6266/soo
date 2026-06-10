@@ -38,6 +38,7 @@ import Svg, {
   Image as SvgImage,
   LinearGradient,
   Line,
+  Mask,
   Path,
   Polygon,
   Rect,
@@ -1801,9 +1802,9 @@ function DocumentHomeButtonRect({
           height={height}
           rx={radius ?? height / 2}
           ry={radius ?? height / 2}
-          fill="#EFE4C8"
-          fillOpacity={0.5}
-          stroke="#111111"
+          fill="#FFFFFF"
+          fillOpacity={0.15}
+          stroke="#FFFFFF"
           strokeWidth={1.2}
         />
       );
@@ -1812,7 +1813,7 @@ function DocumentHomeButtonRect({
     if (variant === 'recent') {
       return (
         <G>
-          <Line x1={x + 12} y1={y + height - 4} x2={x + width - 12} y2={y + height - 4} stroke="#111111" strokeWidth={1.2} />
+          <Line x1={x + 12} y1={y + height - 4} x2={x + width - 12} y2={y + height - 4} stroke="#FFFFFF" strokeWidth={1.2} />
         </G>
       );
     }
@@ -1820,7 +1821,7 @@ function DocumentHomeButtonRect({
     if (variant === 'outline') {
       return (
         <G>
-          <Line x1={x + 8} y1={y + height - 5} x2={x + width - 8} y2={y + height - 5} stroke="#111111" strokeWidth={1} />
+          <Line x1={x + 8} y1={y + height - 5} x2={x + width - 8} y2={y + height - 5} stroke="#FFFFFF" strokeWidth={1} />
         </G>
       );
     }
@@ -1834,8 +1835,9 @@ function DocumentHomeButtonRect({
           height={height}
           rx={buttonRadius}
           ry={buttonRadius}
-          fill={variant === 'camera' ? '#111111' : 'none'}
-          stroke={variant === 'camera' ? '#111111' : '#111111'}
+          fill={variant === 'camera' ? '#FFFFFF' : 'none'}
+          fillOpacity={variant === 'camera' ? 0.15 : 1}
+          stroke={variant === 'camera' ? '#FFFFFF' : '#FFFFFF'}
           strokeWidth={variant === 'camera' ? 1 : 1.2}
         />
       </G>
@@ -1924,7 +1926,7 @@ function DocumentHomeButtonRect({
 }
 
 function getDocumentHomeBackgroundColor(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#EFE4C8' : '#000000';
+  return screenKey === 'quality' ? '#000000' : '#000000';
 }
 
 function getHomeTopSectionFill(screenKey?: DocumentScreenKey) {
@@ -1932,7 +1934,7 @@ function getHomeTopSectionFill(screenKey?: DocumentScreenKey) {
 }
 
 function getHomeTopSectionStroke(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#111111' : '#000000';
+  return screenKey === 'quality' ? '#FFFFFF' : '#000000';
 }
 
 function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol') {
@@ -1940,7 +1942,7 @@ function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outli
     return variant === 'outline' ? '#FFFFFF' : '#000000';
   }
 
-  return variant === 'camera' ? '#EFE4C8' : '#111111';
+  return '#FFFFFF';
 }
 
 function DocumentHomeBackground({ screenKey }: { screenKey?: DocumentScreenKey }) {
@@ -1952,13 +1954,13 @@ function DocumentHomeBackground({ screenKey }: { screenKey?: DocumentScreenKey }
     <G>
       <Defs>
         <LinearGradient id="quality-bg-gradient" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#F4EAD0" stopOpacity="1" />
-          <Stop offset="0.55" stopColor="#EFE4C8" stopOpacity="1" />
-          <Stop offset="1" stopColor="#E4D7B9" stopOpacity="1" />
+          <Stop offset="0" stopColor="#000000" stopOpacity="1" />
+          <Stop offset="1" stopColor="#000000" stopOpacity="1" />
         </LinearGradient>
       </Defs>
       <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#quality-bg-gradient)" />
-      <Path d="M 40 717 H 320" stroke="#111111" strokeWidth={1} strokeOpacity={0.55} />
+      <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#FFFFFF" fillOpacity={0.15} />
+      <Path d="M 40 717 H 320" stroke="#FFFFFF" strokeWidth={1} strokeOpacity={0.55} />
     </G>
   );
 }
@@ -1982,8 +1984,8 @@ function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
       {screenKey === 'quality' ? (
         <Defs>
           <LinearGradient id="quality-top-gradient" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#F4EAD0" stopOpacity="0" />
-            <Stop offset="1" stopColor="#F4EAD0" stopOpacity="0" />
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
+            <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
           </LinearGradient>
         </Defs>
       ) : null}
@@ -2416,12 +2418,41 @@ function WorkTypeChangeIcon({ screenKey }: { screenKey: DocumentScreenKey }) {
   const bottom = documentTableY(199.571, screenKey);
   const rowHeight = bottom - top;
   const iconSize = Math.min(WORK_TYPE_ICON_MAX_SIZE, rowHeight - 4);
+  const iconX = WORK_TYPE_ICON_RIGHT_X - WORK_TYPE_ICON_RIGHT_PADDING - iconSize;
+  const iconY = top + (rowHeight - iconSize) / 2;
+
+  if (screenKey === 'quality') {
+    return (
+      <G>
+        <Defs>
+          <Mask id="quality-change-icon-mask" x={iconX} y={iconY} width={iconSize} height={iconSize} maskUnits="userSpaceOnUse" maskType="alpha">
+            <SvgImage
+              href={changeIcon}
+              x={iconX}
+              y={iconY}
+              width={iconSize}
+              height={iconSize}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          </Mask>
+        </Defs>
+        <Rect
+          x={iconX}
+          y={iconY}
+          width={iconSize}
+          height={iconSize}
+          fill="#FFFFFF"
+          mask="url(#quality-change-icon-mask)"
+        />
+      </G>
+    );
+  }
 
   return (
     <SvgImage
       href={changeIcon}
-      x={WORK_TYPE_ICON_RIGHT_X - WORK_TYPE_ICON_RIGHT_PADDING - iconSize}
-      y={top + (rowHeight - iconSize) / 2}
+      x={iconX}
+      y={iconY}
       width={iconSize}
       height={iconSize}
       preserveAspectRatio="xMidYMid meet"
@@ -5619,7 +5650,7 @@ export default function App() {
               key={`${keyPrefix}-polyline-${index}`}
               points={transformedPoints.map(([x, y]) => `${x},${y}`).join(' ')}
               fill="none"
-              stroke="#000000"
+              stroke={screenKey === 'quality' ? '#FFFFFF' : '#000000'}
               strokeWidth={1}
             />
           );
@@ -5632,7 +5663,7 @@ export default function App() {
             y1={documentTableY(line.y1, screenKey)}
             x2={line.x2}
             y2={documentTableY(line.y2, screenKey)}
-            stroke="#000000"
+            stroke={screenKey === 'quality' ? '#FFFFFF' : '#000000'}
             strokeWidth={1}
           />
         ))}
@@ -5675,7 +5706,7 @@ export default function App() {
           </Defs>
           {screenKey === 'quality' ? (
             <>
-              <Rect x={RECENT_IMAGE_AREA_X - 1} y={RECENT_IMAGE_AREA_TOP - 1} width={RECENT_IMAGE_AREA_WIDTH + 2} height={RECENT_IMAGE_AREA_HEIGHT + 2} rx={6} ry={6} fill="none" stroke="#111111" strokeWidth={1} strokeOpacity={0.38} />
+              <Rect x={RECENT_IMAGE_AREA_X - 1} y={RECENT_IMAGE_AREA_TOP - 1} width={RECENT_IMAGE_AREA_WIDTH + 2} height={RECENT_IMAGE_AREA_HEIGHT + 2} rx={6} ry={6} fill="none" stroke="#FFFFFF" strokeWidth={1} strokeOpacity={0.38} />
             </>
           ) : null}
           {albumPhotoRecords[0] ? (
@@ -5697,7 +5728,7 @@ export default function App() {
             rx={5}
             ry={5}
             fill="none"
-            stroke={screenKey === 'quality' ? '#111111' : '#FFFFFF'}
+            stroke={screenKey === 'quality' ? '#FFFFFF' : '#FFFFFF'}
             strokeWidth={screenKey === 'quality' ? 1.2 : 2}
           />
 
@@ -5706,7 +5737,7 @@ export default function App() {
             key={`${keyPrefix}-text-${index}`}
             x={isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x}
             y={documentTextY(text.y, text.layer)}
-            fill="#000000"
+            fill={screenKey === 'quality' ? '#FFFFFF' : '#000000'}
             fontSize={isBoardNameText(text.layer, text.y) ? BOARD_NAME_FONT_SIZE : text.layer === '5' ? TITLE_FONT_SIZE : text.size}
             textAnchor={text.layer === '5' ? 'middle' : 'start'}
             alignmentBaseline={text.layer === '5' || isBoardNameText(text.layer, text.y) ? 'central' : undefined}
@@ -5725,7 +5756,7 @@ export default function App() {
               key={`${keyPrefix}-table-text-${text.key}`}
               x={text.x}
               y={text.y}
-              fill={getTextFill(displayLabel)}
+              fill={screenKey === 'quality' ? '#FFFFFF' : getTextFill(displayLabel)}
               fontSize={text.fontSize}
               textAnchor={text.anchor}
               alignmentBaseline="central">
@@ -5741,7 +5772,7 @@ export default function App() {
         })}
 
         {screenKey === 'quality' ? (
-          <SvgText x={BOARD_WIDTH / 2} y={BOARD_TYPE_HINT_Y} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
+          <SvgText x={BOARD_WIDTH / 2} y={BOARD_TYPE_HINT_Y} fill="#FFFFFF" fontSize={14} textAnchor="middle" alignmentBaseline="central">
             {BOARD_TYPE_HINT_LABEL}
           </SvgText>
         ) : null}
@@ -5873,12 +5904,12 @@ export default function App() {
               return (
                 <Polygon
                   key={`quality-polyline-${index}`}
-                  points={transformedPoints.map(([x, y]) => `${x},${y}`).join(' ')}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={1}
-                />
-              );
+                points={transformedPoints.map(([x, y]) => `${x},${y}`).join(' ')}
+                fill="none"
+                stroke={activeDocumentScreen === 'quality' ? '#FFFFFF' : '#000000'}
+                strokeWidth={1}
+              />
+            );
             })}
 
             {documentLines.map((line, index) => (
@@ -5888,7 +5919,7 @@ export default function App() {
                 y1={documentTableY(line.y1, activeDocumentScreen)}
                 x2={line.x2}
                 y2={documentTableY(line.y2, activeDocumentScreen)}
-                stroke="#000000"
+                stroke={activeDocumentScreen === 'quality' ? '#FFFFFF' : '#000000'}
                 strokeWidth={1}
               />
             ))}
@@ -5945,7 +5976,7 @@ export default function App() {
             </Defs>
             {activeDocumentScreen === 'quality' ? (
               <>
-                <Rect x={RECENT_IMAGE_AREA_X - 1} y={RECENT_IMAGE_AREA_TOP - 1} width={RECENT_IMAGE_AREA_WIDTH + 2} height={RECENT_IMAGE_AREA_HEIGHT + 2} rx={6} ry={6} fill="none" stroke="#111111" strokeWidth={1} strokeOpacity={0.38} />
+                <Rect x={RECENT_IMAGE_AREA_X - 1} y={RECENT_IMAGE_AREA_TOP - 1} width={RECENT_IMAGE_AREA_WIDTH + 2} height={RECENT_IMAGE_AREA_HEIGHT + 2} rx={6} ry={6} fill="none" stroke="#FFFFFF" strokeWidth={1} strokeOpacity={0.38} />
               </>
             ) : null}
             {albumPhotoRecords[0] ? (
@@ -5967,7 +5998,7 @@ export default function App() {
               rx={5}
               ry={5}
               fill="none"
-              stroke={activeDocumentScreen === 'quality' ? '#111111' : '#FFFFFF'}
+              stroke={activeDocumentScreen === 'quality' ? '#FFFFFF' : '#FFFFFF'}
               strokeWidth={activeDocumentScreen === 'quality' ? 1.2 : 2}
             />
 
@@ -5978,7 +6009,7 @@ export default function App() {
                     isBoardNameText(text.layer, text.y) ? BOARD_NAME_X : text.layer === '5' ? BOARD_WIDTH / 2 : text.x
                   }
                   y={documentTextY(text.y, text.layer)}
-                  fill="#000000"
+                  fill={activeDocumentScreen === 'quality' ? '#FFFFFF' : '#000000'}
                   fontSize={
                     isBoardNameText(text.layer, text.y)
                       ? BOARD_NAME_FONT_SIZE
@@ -6017,7 +6048,7 @@ export default function App() {
                   key={`document-table-text-${text.key}`}
                   x={text.x}
                   y={text.y}
-                  fill={getTextFill(displayLabel)}
+                  fill={activeDocumentScreen === 'quality' ? '#FFFFFF' : getTextFill(displayLabel)}
                   fontSize={text.fontSize}
                   textAnchor={text.anchor}
                   alignmentBaseline="central">
@@ -6036,7 +6067,7 @@ export default function App() {
               <SvgText
                 x={BOARD_WIDTH / 2}
                 y={BOARD_TYPE_HINT_Y}
-                fill="#000000"
+                fill={activeDocumentScreen === 'quality' ? '#FFFFFF' : '#000000'}
                 fontSize={14}
                 textAnchor="middle"
                 alignmentBaseline="central">
@@ -6516,7 +6547,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   qualityLightScreen: {
-    backgroundColor: '#07111F',
+    backgroundColor: '#000000',
   },
   albumScreen: {
     backgroundColor: '#000000',
