@@ -200,6 +200,9 @@ const DOCUMENT_SWIPE_SCREENS: DocumentScreenKey[] = [
   'columnRebar',
   'beamRebar',
 ];
+function isBeigeBlackDocumentScreen(screenKey?: DocumentScreenKey) {
+  return screenKey ? DOCUMENT_SWIPE_SCREENS.includes(screenKey) : false;
+}
 const SHARE_BUTTON_WIDTH = 90;
 const SHARE_BUTTON_HEIGHT = 25;
 const SHARE_BUTTON_X = RECENT_IMAGE_AREA_X + RECENT_IMAGE_AREA_WIDTH - 15 - SHARE_BUTTON_WIDTH;
@@ -1787,10 +1790,10 @@ function DocumentHomeButtonRect({
   variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol';
   screenKey?: DocumentScreenKey;
 }) {
-  const isQualityLight = screenKey === 'quality';
-  const isFoundationBeigeBlack = screenKey === 'foundationRebar';
+  const isBeigeBlackHome = isBeigeBlackDocumentScreen(screenKey);
+  const isQualityLight = screenKey === 'quality' && !isBeigeBlackHome;
 
-  if (isFoundationBeigeBlack && (variant === 'recent' || variant === 'symbol' || variant === 'outline')) {
+  if (isBeigeBlackHome && (variant === 'recent' || variant === 'symbol' || variant === 'outline')) {
     const underlineColor = variant === 'outline' ? '#FFFFFF' : '#000000';
 
     return (
@@ -1856,19 +1859,27 @@ function DocumentHomeButtonRect({
 }
 
 function getDocumentHomeBackgroundColor(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#F2F3F5' : '#000000';
+  return isBeigeBlackDocumentScreen(screenKey) ? '#000000' : '#000000';
 }
 
 function getHomeTopSectionFill(screenKey?: DocumentScreenKey) {
+  if (isBeigeBlackDocumentScreen(screenKey)) {
+    return '#F6F2ED';
+  }
+
   return screenKey === 'quality' ? '#FFFFFF' : '#F6F2ED';
 }
 
 function getHomeTopSectionStroke(screenKey?: DocumentScreenKey) {
+  if (isBeigeBlackDocumentScreen(screenKey)) {
+    return '#000000';
+  }
+
   return screenKey === 'quality' ? '#D8DEE6' : '#000000';
 }
 
 function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol') {
-  if (screenKey === 'foundationRebar') {
+  if (isBeigeBlackDocumentScreen(screenKey)) {
     return variant === 'outline' ? '#FFFFFF' : '#000000';
   }
 
@@ -1880,7 +1891,7 @@ function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outli
 }
 
 function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
-  const radius = screenKey === 'quality' || screenKey === 'foundationRebar' ? 24 : HOME_TOP_SECTION_RADIUS;
+  const radius = isBeigeBlackDocumentScreen(screenKey) ? 24 : HOME_TOP_SECTION_RADIUS;
   const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
   const top = TITLE_AREA_TOP;
 
@@ -6413,7 +6424,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   qualityLightScreen: {
-    backgroundColor: '#F2F3F5',
+    backgroundColor: '#000000',
   },
   albumScreen: {
     backgroundColor: '#000000',
