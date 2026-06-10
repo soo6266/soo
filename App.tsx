@@ -1788,6 +1788,24 @@ function DocumentHomeButtonRect({
   screenKey?: DocumentScreenKey;
 }) {
   const isQualityLight = screenKey === 'quality';
+  const isFoundationBeigeBlack = screenKey === 'foundationRebar';
+
+  if (isFoundationBeigeBlack && (variant === 'recent' || variant === 'symbol' || variant === 'outline')) {
+    const underlineColor = variant === 'outline' ? '#FFFFFF' : '#000000';
+
+    return (
+      <G>
+        <Line
+          x1={x + 8}
+          y1={y + height - 5}
+          x2={x + width - 8}
+          y2={y + height - 5}
+          stroke={underlineColor}
+          strokeWidth={1}
+        />
+      </G>
+    );
+  }
 
   if (variant === 'share') {
     return (
@@ -1850,6 +1868,10 @@ function getHomeTopSectionStroke(screenKey?: DocumentScreenKey) {
 }
 
 function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol') {
+  if (screenKey === 'foundationRebar') {
+    return variant === 'outline' ? '#FFFFFF' : '#000000';
+  }
+
   if (screenKey !== 'quality') {
     return variant === 'outline' ? '#FFFFFF' : '#000000';
   }
@@ -1858,7 +1880,7 @@ function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outli
 }
 
 function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
-  const radius = HOME_TOP_SECTION_RADIUS;
+  const radius = screenKey === 'quality' || screenKey === 'foundationRebar' ? 24 : HOME_TOP_SECTION_RADIUS;
   const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
   const top = TITLE_AREA_TOP;
 
@@ -5650,8 +5672,8 @@ export default function App() {
         {isRebarDocumentScreen(screenKey)
           ? SYMBOL_ACTION_BUTTONS.map((button) => (
               <G key={`${keyPrefix}-symbol-action-${button.key}`}>
-                <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" />
-                <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+                <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" screenKey={screenKey} />
+                <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill={getDocumentButtonTextFill(screenKey, 'symbol')} fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
                   {button.label}
                 </SvgText>
               </G>
@@ -5963,11 +5985,11 @@ export default function App() {
             {isRebarDocumentScreen(activeDocumentScreen)
               ? SYMBOL_ACTION_BUTTONS.map((button) => (
                   <G key={`symbol-action-${button.key}`}>
-                    <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" />
+                    <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" screenKey={activeDocumentScreen} />
                     <SvgText
                       x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                       y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                      fill="#000000"
+                      fill={getDocumentButtonTextFill(activeDocumentScreen, 'symbol')}
                       fontSize={16}
                       fontWeight="400"
                       textAnchor="middle"
