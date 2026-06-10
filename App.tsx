@@ -8,6 +8,7 @@ import {
   Keyboard,
   Pressable,
   ScrollView,
+  Share,
   StatusBar,
   StyleSheet,
   Text,
@@ -210,6 +211,11 @@ const SHARE_BUTTON_Y = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT - 15 - S
 const SHARE_BUTTON_LABEL = '\uC0AC\uC9C4\uACF5\uC720';
 const BOARD_TYPE_HINT_LABEL = '\uACF5\uC885\uCE78\uC744 \uC120\uD0DD\uD558\uBA74 \uBCF4\uB4DC\uD310 \uC885\uB958\uB97C \uC120\uD0DD\uD560\uC218 \uC788\uC2B5\uB2C8\uB2E4.';
 const SYMBOL_BOARD_HINT_LABEL = '\uBD80\uD638\uBCC4\uB85C \uBCF4\uB4DC\uD310\uC744 \uC800\uC7A5\uD558\uACE0, \uBD88\uB7EC\uC62C \uC218 \uC788\uC2B5\uB2C8\uB2E4.';
+const APP_SHARE_MESSAGE = [
+  '\uBAA8\uB450\uC758\uACF5\uC0AC - \uBCF4\uB4DC\uD310',
+  '\uD604\uC7A5 \uC0AC\uC9C4 \uAE30\uB85D\uC744 \uBE60\uB974\uAC8C \uC791\uC131\uD558\uACE0 \uBCF4\uAD00\uD560 \uC218 \uC788\uB294 \uC571\uC785\uB2C8\uB2E4.',
+  '\uC571 \uB2E4\uC6B4\uB85C\uB4DC: \uCD9C\uC2DC \uD6C4 \uB9C1\uD06C \uCD94\uAC00 \uC608\uC815',
+].join('\n');
 const BOARD_TYPE_HINT_Y = HOME_TOP_SECTION_HEIGHT - 15;
 const FOOTER_ACTION_BUTTON_TOP = RECENT_IMAGE_AREA_TOP + RECENT_IMAGE_AREA_HEIGHT + 10;
 const FOOTER_ACTION_BUTTONS = [
@@ -2900,6 +2906,7 @@ export default function App() {
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
   const [capturedCameraPhotoUri, setCapturedCameraPhotoUri] = useState<string | null>(null);
   const [detailDeleteToastVisible, setDetailDeleteToastVisible] = useState(false);
+  const [adRemovePopupVisible, setAdRemovePopupVisible] = useState(false);
   const [documentSwipePreviewScreen, setDocumentSwipePreviewScreen] = useState<DocumentScreenKey | null>(null);
   const [documentSwipePreviewDirection, setDocumentSwipePreviewDirection] = useState<'previous' | 'next' | null>(null);
   const [noticeWebViewErrorShown, setNoticeWebViewErrorShown] = useState(false);
@@ -3433,6 +3440,12 @@ export default function App() {
   }, [activeScreen]);
 
   useEffect(() => {
+    if (!isDocumentScreenKey(activeScreen)) {
+      setAdRemovePopupVisible(false);
+    }
+  }, [activeScreen]);
+
+  useEffect(() => {
     if (activeScreen !== 'notice') {
       setNoticeWebViewErrorShown(false);
       setNoticeWebViewLoaded(false);
@@ -3514,6 +3527,27 @@ export default function App() {
     saveSelectedInputValue(inputValue, false);
     Keyboard.dismiss();
     setActiveScreen(lastDocumentScreen);
+  };
+  const shareAppIntro = () => {
+    void (async () => {
+      try {
+        await Share.share({
+          title: '\uBAA8\uB450\uC758\uACF5\uC0AC - \uBCF4\uB4DC\uD310',
+          message: APP_SHARE_MESSAGE,
+        });
+      } catch (error) {
+        console.error('Failed to share app intro.', error);
+        Alert.alert('\uACF5\uC720 \uC2E4\uD328', '\uC571 \uACF5\uC720\uCC3D\uC744 \uC5F4\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.');
+      }
+    })();
+  };
+  const toggleAdRemovePopup = () => {
+    saveSelectedInputValue(inputValue, false);
+    Keyboard.dismiss();
+    setAdRemovePopupVisible((visible) => !visible);
+  };
+  const showAdRemovePreparingAlert = () => {
+    Alert.alert('업데이트중', '광고 제거 결제 기능을 준비중입니다.', [{ text: '확인' }]);
   };
   const openScreenFromDocument = (screenKey: ActiveScreenKey) => {
     void (async () => {
@@ -6180,7 +6214,9 @@ export default function App() {
                   : button.key === 'notice'
                   ? () => openScreenFromDocument('notice')
                   : button.key === 'app-share'
-                    ? goHome
+                    ? shareAppIntro
+                    : button.key === 'remove-ad'
+                      ? toggleAdRemovePopup
                     : undefined
               }
             >
@@ -6188,6 +6224,34 @@ export default function App() {
             </Pressable>
           ))}
         </Animated.View>
+        {adRemovePopupVisible ? (
+          <View
+            style={[
+              styles.adRemovePopup,
+              boardPressableStyle(RECENT_IMAGE_AREA_X, RECENT_IMAGE_AREA_TOP, RECENT_IMAGE_AREA_WIDTH, RECENT_IMAGE_AREA_HEIGHT, qualityScale),
+            ]}>
+            <Pressable
+              style={styles.adRemoveCloseButton}
+              onPress={() => setAdRemovePopupVisible(false)}>
+              <Text style={styles.adRemoveCloseText}>×</Text>
+            </Pressable>
+            <Text style={styles.adRemoveTitle}>광고 제거</Text>
+            <Text style={styles.adRemoveDescription}>앱 개발을 응원해 주세요.</Text>
+            <View style={styles.adRemovePlanRow}>
+              <Pressable style={styles.adRemovePlanButton} onPress={showAdRemovePreparingAlert}>
+                <Text style={styles.adRemovePlanTitle}>1개월</Text>
+                <Text style={styles.adRemovePlanPrice}>5,000원</Text>
+              </Pressable>
+              <Pressable style={[styles.adRemovePlanButton, styles.adRemoveRecommendedPlan]} onPress={showAdRemovePreparingAlert}>
+                <Text style={styles.adRemoveBadge}>추천</Text>
+                <Text style={styles.adRemovePlanTitle}>12개월</Text>
+                <Text style={styles.adRemovePlanPrice}>50,000원</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.adRemoveFootnote}>결제 기능 준비중</Text>
+            <Text style={styles.adRemoveRemainingText}>남은기간: -</Text>
+          </View>
+        ) : null}
         {selectedInputField?.screenKey === activeDocumentScreen ? (() => {
           const inputTargets = DOCUMENT_INPUT_FIELD_TARGETS[activeDocumentScreen];
           const targetIndex = inputTargets.findIndex((inputTarget) => (
@@ -6657,6 +6721,104 @@ const styles = StyleSheet.create({
   touchTarget: {
     flex: 1,
     backgroundColor: 'transparent',
+  },
+  adRemovePopup: {
+    position: 'absolute',
+    paddingHorizontal: 12,
+    paddingTop: 14,
+    paddingBottom: 10,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#F6F2ED',
+    backgroundColor: 'rgba(0, 0, 0, 0.88)',
+    zIndex: 20,
+    elevation: 20,
+  },
+  adRemoveCloseButton: {
+    position: 'absolute',
+    top: 6,
+    right: 8,
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 21,
+    elevation: 21,
+  },
+  adRemoveCloseText: {
+    color: '#F6F2ED',
+    fontSize: 20,
+    lineHeight: 22,
+    fontWeight: '400',
+  },
+  adRemoveTitle: {
+    color: '#F6F2ED',
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  adRemoveDescription: {
+    marginTop: 5,
+    color: '#F6F2ED',
+    fontSize: 12,
+    fontWeight: '400',
+    textAlign: 'center',
+  },
+  adRemovePlanRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  adRemovePlanButton: {
+    flex: 1,
+    minHeight: 72,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#F6F2ED',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(246, 242, 237, 0.08)',
+  },
+  adRemoveRecommendedPlan: {
+    borderColor: '#9C8F7F',
+    backgroundColor: 'rgba(156, 143, 127, 0.26)',
+  },
+  adRemoveBadge: {
+    position: 'absolute',
+    top: 5,
+    right: 7,
+    color: '#F6F2ED',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  adRemovePlanTitle: {
+    color: '#F6F2ED',
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  adRemovePlanPrice: {
+    marginTop: 5,
+    color: '#F6F2ED',
+    fontSize: 17,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  adRemoveFootnote: {
+    marginTop: 8,
+    color: '#CFC7BC',
+    fontSize: 11,
+    fontWeight: '400',
+    textAlign: 'center',
+  },
+  adRemoveRemainingText: {
+    position: 'absolute',
+    right: 10,
+    bottom: 7,
+    color: '#CFC7BC',
+    fontSize: 10,
+    fontWeight: '400',
+    textAlign: 'right',
   },
   documentSwipeArea: {
     position: 'absolute',
