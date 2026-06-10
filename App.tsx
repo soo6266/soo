@@ -200,6 +200,9 @@ const DOCUMENT_SWIPE_SCREENS: DocumentScreenKey[] = [
   'columnRebar',
   'beamRebar',
 ];
+function isBeigeBlackDocumentScreen(screenKey?: DocumentScreenKey) {
+  return screenKey ? DOCUMENT_SWIPE_SCREENS.includes(screenKey) : false;
+}
 const SHARE_BUTTON_WIDTH = 90;
 const SHARE_BUTTON_HEIGHT = 25;
 const SHARE_BUTTON_X = RECENT_IMAGE_AREA_X + RECENT_IMAGE_AREA_WIDTH - 15 - SHARE_BUTTON_WIDTH;
@@ -572,8 +575,10 @@ const SITE_SELECT_FIXED_CAPSULE_X = (BOARD_WIDTH - SITE_SELECT_FIXED_CAPSULE_WID
 const RECENT_LIST_TOP = BOARD_PICKER_TITLE_AREA_BOTTOM + 10;
 const RECENT_LIST_BOTTOM = BOARD_SELECT_SECTION_HEIGHT - 10;
 const RECENT_LIST_HEIGHT = RECENT_LIST_BOTTOM - RECENT_LIST_TOP;
-const RECENT_LIST_CAPSULE_X = 20;
-const RECENT_LIST_CAPSULE_WIDTH = 260;
+const RECENT_LIST_CAPSULE_X = 75;
+const RECENT_LIST_CAPSULE_WIDTH = 150;
+const RECENT_LIST_LOCATION_CAPSULE_X = 55;
+const RECENT_LIST_LOCATION_CAPSULE_WIDTH = 190;
 const RECENT_LIST_DELETE_GAP = 10;
 const RECENT_LIST_DELETE_X = RECENT_LIST_CAPSULE_X + RECENT_LIST_CAPSULE_WIDTH + RECENT_LIST_DELETE_GAP;
 const RECENT_LIST_DELETE_WIDTH = 50;
@@ -1787,7 +1792,25 @@ function DocumentHomeButtonRect({
   variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol';
   screenKey?: DocumentScreenKey;
 }) {
-  const isQualityLight = screenKey === 'quality';
+  const isBeigeBlackHome = isBeigeBlackDocumentScreen(screenKey);
+  const isQualityLight = screenKey === 'quality' && !isBeigeBlackHome;
+
+  if (isBeigeBlackHome && (variant === 'recent' || variant === 'symbol' || variant === 'outline')) {
+    const underlineColor = variant === 'outline' ? '#FFFFFF' : '#000000';
+
+    return (
+      <G>
+        <Line
+          x1={x + 8}
+          y1={y + height - 5}
+          x2={x + width - 8}
+          y2={y + height - 5}
+          stroke={underlineColor}
+          strokeWidth={1}
+        />
+      </G>
+    );
+  }
 
   if (variant === 'share') {
     return (
@@ -1838,18 +1861,30 @@ function DocumentHomeButtonRect({
 }
 
 function getDocumentHomeBackgroundColor(screenKey?: DocumentScreenKey) {
-  return screenKey === 'quality' ? '#F2F3F5' : '#000000';
+  return isBeigeBlackDocumentScreen(screenKey) ? '#000000' : '#000000';
 }
 
 function getHomeTopSectionFill(screenKey?: DocumentScreenKey) {
+  if (isBeigeBlackDocumentScreen(screenKey)) {
+    return '#F6F2ED';
+  }
+
   return screenKey === 'quality' ? '#FFFFFF' : '#F6F2ED';
 }
 
 function getHomeTopSectionStroke(screenKey?: DocumentScreenKey) {
+  if (isBeigeBlackDocumentScreen(screenKey)) {
+    return '#000000';
+  }
+
   return screenKey === 'quality' ? '#D8DEE6' : '#000000';
 }
 
 function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outline' | 'camera' | 'share' | 'recent' | 'symbol') {
+  if (isBeigeBlackDocumentScreen(screenKey)) {
+    return variant === 'outline' ? '#FFFFFF' : '#000000';
+  }
+
   if (screenKey !== 'quality') {
     return variant === 'outline' ? '#FFFFFF' : '#000000';
   }
@@ -1858,7 +1893,7 @@ function getDocumentButtonTextFill(screenKey: DocumentScreenKey, variant: 'outli
 }
 
 function HomeTopSectionFrame({ screenKey }: { screenKey?: DocumentScreenKey }) {
-  const radius = HOME_TOP_SECTION_RADIUS;
+  const radius = isBeigeBlackDocumentScreen(screenKey) ? 24 : HOME_TOP_SECTION_RADIUS;
   const bottomCurveTop = HOME_TOP_SECTION_HEIGHT - radius;
   const top = TITLE_AREA_TOP;
 
@@ -1945,8 +1980,7 @@ function AdArea({ showBorder = true, labelX = 20 }: { showBorder?: boolean; labe
   );
 }
 
-function BoardSelectSectionFrame() {
-  const radius = BOARD_SELECT_SECTION_RADIUS;
+function BoardSelectSectionFrame({ radius = BOARD_SELECT_SECTION_RADIUS }: { radius?: number }) {
   const bottomCurveTop = BOARD_SELECT_SECTION_HEIGHT - radius;
   const top = TITLE_AREA_TOP;
 
@@ -3382,6 +3416,23 @@ export default function App() {
   }, [activeScreen]);
 
   useEffect(() => {
+    if (!isPhotoScreenKey(activeScreen)) {
+      return undefined;
+    }
+
+    const backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      const documentScreen = DOCUMENT_SCREEN_BY_PHOTO[activeScreen];
+      setLastDocumentScreen(documentScreen);
+      setActiveScreen(documentScreen);
+      return true;
+    });
+
+    return () => {
+      backSubscription.remove();
+    };
+  }, [activeScreen]);
+
+  useEffect(() => {
     if (activeScreen !== 'notice') {
       setNoticeWebViewErrorShown(false);
       setNoticeWebViewLoaded(false);
@@ -4444,7 +4495,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
-            <BoardSelectSectionFrame />
+            <BoardSelectSectionFrame radius={24} />
             <AdArea labelX={2} />
             <SvgText
               x={BOARD_WIDTH / 2}
@@ -4542,7 +4593,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
-            <BoardSelectSectionFrame />
+            <BoardSelectSectionFrame radius={24} />
             <AdArea labelX={2} />
             <SvgText
               x={BOARD_WIDTH / 2}
@@ -4658,7 +4709,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
-            <BoardSelectSectionFrame />
+            <BoardSelectSectionFrame radius={24} />
             <SvgText
               x={BOARD_WIDTH / 2}
               y={TITLE_CENTER_Y}
@@ -4718,6 +4769,13 @@ export default function App() {
             showsVerticalScrollIndicator={false}>
             {displayedRecentRecords.map((record) => {
               const label = getRecentRecordDisplayLabel(record, recentRecordsFieldKey);
+              const listCapsuleX = recentRecordsFieldKey === 'location'
+                ? RECENT_LIST_LOCATION_CAPSULE_X
+                : RECENT_LIST_CAPSULE_X;
+              const listCapsuleWidth = recentRecordsFieldKey === 'location'
+                ? RECENT_LIST_LOCATION_CAPSULE_WIDTH
+                : RECENT_LIST_CAPSULE_WIDTH;
+              const listDeleteX = listCapsuleX + listCapsuleWidth + RECENT_LIST_DELETE_GAP;
 
               return (
                 <View
@@ -4732,15 +4790,15 @@ export default function App() {
                   <Pressable
                     style={{
                       position: 'absolute',
-                      left: RECENT_LIST_CAPSULE_X * qualityScale,
+                      left: listCapsuleX * qualityScale,
                       top: 0,
-                      width: RECENT_LIST_CAPSULE_WIDTH * qualityScale,
+                      width: listCapsuleWidth * qualityScale,
                       height: RECENT_LIST_ROW_HEIGHT * qualityScale,
                     }}
                     onPress={() => applyRecentRecord(record)}>
-                    <Svg width="100%" height="100%" viewBox={`0 0 ${RECENT_LIST_CAPSULE_WIDTH} ${RECENT_LIST_ROW_HEIGHT}`}>
-                      <ListButtonRect width={RECENT_LIST_CAPSULE_WIDTH} height={RECENT_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
-                      <SvgText x={10} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="start" alignmentBaseline="central">
+                    <Svg width="100%" height="100%" viewBox={`0 0 ${listCapsuleWidth} ${RECENT_LIST_ROW_HEIGHT}`}>
+                      <ListButtonRect width={listCapsuleWidth} height={RECENT_LIST_ROW_HEIGHT} radius={10} strokeWidth={1} />
+                      <SvgText x={listCapsuleWidth / 2} y={RECENT_LIST_ROW_HEIGHT / 2} fill="#000000" fontSize={14} textAnchor="middle" alignmentBaseline="central">
                         {label}
                       </SvgText>
                     </Svg>
@@ -4748,7 +4806,7 @@ export default function App() {
                   <Pressable
                     style={{
                       position: 'absolute',
-                      left: RECENT_LIST_DELETE_X * qualityScale,
+                      left: listDeleteX * qualityScale,
                       top: 0,
                       width: RECENT_LIST_DELETE_WIDTH * qualityScale,
                       height: RECENT_LIST_ROW_HEIGHT * qualityScale,
@@ -4790,7 +4848,7 @@ export default function App() {
             viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
             preserveAspectRatio="xMidYMid meet">
             <Rect x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#000000" />
-            <BoardSelectSectionFrame />
+            <BoardSelectSectionFrame radius={24} />
             <SvgText
               x={BOARD_WIDTH / 2}
               y={TITLE_CENTER_Y}
@@ -5650,8 +5708,8 @@ export default function App() {
         {isRebarDocumentScreen(screenKey)
           ? SYMBOL_ACTION_BUTTONS.map((button) => (
               <G key={`${keyPrefix}-symbol-action-${button.key}`}>
-                <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" />
-                <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill="#000000" fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
+                <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" screenKey={screenKey} />
+                <SvgText x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2} y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2} fill={getDocumentButtonTextFill(screenKey, 'symbol')} fontSize={16} fontWeight="400" textAnchor="middle" alignmentBaseline="central">
                   {button.label}
                 </SvgText>
               </G>
@@ -5963,11 +6021,11 @@ export default function App() {
             {isRebarDocumentScreen(activeDocumentScreen)
               ? SYMBOL_ACTION_BUTTONS.map((button) => (
                   <G key={`symbol-action-${button.key}`}>
-                    <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" />
+                    <DocumentHomeButtonRect x={button.x} y={SYMBOL_ACTION_BUTTON_TOP} width={PRIMARY_ACTION_BUTTON_WIDTH} height={PRIMARY_ACTION_BUTTON_HEIGHT} radius={PRIMARY_ACTION_BUTTON_HEIGHT / 2} variant="symbol" screenKey={activeDocumentScreen} />
                     <SvgText
                       x={button.x + PRIMARY_ACTION_BUTTON_WIDTH / 2}
                       y={SYMBOL_ACTION_BUTTON_TOP + PRIMARY_ACTION_BUTTON_HEIGHT / 2}
-                      fill="#000000"
+                      fill={getDocumentButtonTextFill(activeDocumentScreen, 'symbol')}
                       fontSize={16}
                       fontWeight="400"
                       textAnchor="middle"
@@ -6391,7 +6449,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   qualityLightScreen: {
-    backgroundColor: '#F2F3F5',
+    backgroundColor: '#000000',
   },
   albumScreen: {
     backgroundColor: '#000000',
