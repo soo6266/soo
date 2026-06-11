@@ -82,6 +82,29 @@ export async function requestCapturePermissions() {
   };
 }
 
+export async function requestCameraPermission() {
+  const requestedAt = nowIsoString();
+  const cameraPermission = await Camera.Camera.requestCameraPermissionsAsync();
+  await savePermissionStatus('camera', cameraPermission, requestedAt);
+
+  return cameraPermission;
+}
+
+export async function requestMediaLibraryPermission() {
+  const requestedAt = nowIsoString();
+  const mediaLibraryPermission = await MediaLibrary.requestPermissionsAsync(false, ['photo'])
+    .catch((error: unknown) => {
+      console.warn('Media library permission is unavailable in this environment.', error);
+      return null;
+    });
+
+  if (mediaLibraryPermission) {
+    await savePermissionStatus('mediaLibrary', mediaLibraryPermission, requestedAt);
+  }
+
+  return mediaLibraryPermission;
+}
+
 export async function getCapturePermissions() {
   const cameraPermission = await Camera.Camera.getCameraPermissionsAsync();
   const mediaLibraryPermission = await MediaLibrary.getPermissionsAsync(false, ['photo'])
@@ -97,5 +120,5 @@ export async function getCapturePermissions() {
 }
 
 export function hasRequiredCapturePermissions(permissions: Awaited<ReturnType<typeof getCapturePermissions>>) {
-  return permissions.camera.granted;
+  return permissions.camera.granted && Boolean(permissions.mediaLibrary?.granted);
 }

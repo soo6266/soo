@@ -131,7 +131,8 @@ import {
 import {
   getCapturePermissions,
   hasRequiredCapturePermissions,
-  requestCapturePermissions,
+  requestCameraPermission,
+  requestMediaLibraryPermission,
 } from './src/storage/permissions';
 import { loadSelectedSiteName, saveSelectedSiteName } from './src/storage/sites';
 import { loadAppSetting, saveAppSetting } from './src/storage/settings';
@@ -561,6 +562,9 @@ const PERMISSION_INTRO_MESSAGE = [
 ].join('\n');
 const PERMISSION_REQUIRED_MESSAGE = '카메라 권한이 필요합니다. 사진/미디어 권한은 갤러리 저장과 앨범 기능에서 필요할 수 있습니다.';
 const MODOO_ALBUM_REQUIRED_MESSAGE = '갤러리 modoo 폴더를 생성하거나 사용할 수 없습니다. 사진/미디어 권한 설정을 확인해 주세요.';
+const STARTUP_PERMISSION_INTRO_MESSAGE = '모두의공사(보드판)은 사진 촬영, 저장, 앨범 관리를 위해 권한이 필요합니다.';
+const STARTUP_PERMISSION_DENIED_MESSAGE = '권한 거부 시 앱을 실행할 수 없습니다.';
+const STARTUP_PERMISSION_BLOCKED_MESSAGE = '필수 권한이 허용되지 않아 앱을 실행할 수 없습니다. 휴대폰 설정에서 권한을 허용한 뒤 다시 실행해 주세요.';
 const SITE_SELECT_FILTER_BUTTON = {
   x: 20,
   y: BOARD_PICKER_TITLE_AREA_BOTTOM + 10,
@@ -1319,6 +1323,50 @@ function getSiteNameFromPhotoFileName(fileName: string) {
   const siteName = parts.slice(4).join('_').trim();
 
   return siteName || null;
+}
+
+function getBoardNameFromPhotoFileName(fileName: string) {
+  if (!isModooPhotoFileName(fileName)) {
+    return null;
+  }
+
+  const baseName = fileName.replace(/\.(jpe?g|png)$/i, '');
+  const parts = baseName.split('_');
+  const boardName = parts[3]?.trim();
+
+  return boardName || null;
+}
+
+function sanitizeGalleryAlbumName(value: string | null | undefined) {
+  const normalized = (value || '')
+    .trim()
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, ' ');
+
+  return normalized || '현장명';
+}
+
+function sanitizePhotoFileNamePartForLookup(value: string | null | undefined, fallback: string) {
+  const normalized = (value || fallback)
+    .trim()
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, '');
+
+  return normalized || fallback;
+}
+
+function getDocumentScreenFromPhotoFileName(fileName: string): DocumentScreenKey | null {
+  const boardName = getBoardNameFromPhotoFileName(fileName);
+
+  if (!boardName) {
+    return null;
+  }
+
+  const match = (Object.keys(DOCUMENT_SCREENS) as DocumentScreenKey[]).find((screenKey) => (
+    sanitizePhotoFileNamePartForLookup(DOCUMENT_SCREENS[screenKey].title, '') === boardName
+  ));
+
+  return match ?? null;
 }
 
 function getPhotoRecordSiteName(photo: PhotoRecord) {
@@ -2834,17 +2882,40 @@ function getPhotoMediaAssetId(photo: PhotoRecord) {
   return typeof assetId === 'string' && assetId.length > 0 ? assetId : null;
 }
 
-async function savePhotoToModooAlbum(fileUri: string) {
-  const asset = await MediaLibrary.createAssetAsync(fileUri);
-  const album = await MediaLibrary.getAlbumAsync('modoo');
+async function getAlbumPhotoAssets(album: MediaLibrary.Album) {
+  const assets: MediaLibrary.Asset[] = [];
+  let after: string | undefined;
+  let hasNextPage = true;
 
-  if (album) {
-    await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
-  } else {
-    await MediaLibrary.createAlbumAsync('modoo', asset, false);
+  while (hasNextPage) {
+    const page = await MediaLibrary.getAssetsAsync({
+      album,
+      first: 100,
+      after,
+      mediaType: MediaLibrary.MediaType.photo,
+    });
+
+    assets.push(...page.assets);
+    hasNextPage = page.hasNextPage;
+    after = page.endCursor;
   }
 
-  return asset.id;
+  return assets;
+}
+
+async function savePhotoToSiteAlbum(fileUri: string, siteName: string | null | undefined, fileName: string) {
+  const albumName = sanitizeGalleryAlbumName(siteName);
+  const album = await MediaLibrary.getAlbumAsync(albumName);
+
+  if (album) {
+    const asset = await MediaLibrary.createAssetAsync(fileUri, album);
+    return asset.id;
+  }
+
+  const createdAlbum = await MediaLibrary.createAlbumAsync(albumName, undefined, false, fileUri);
+  const matchingAssetIds = await findMediaLibraryAssetIdsByFileName(fileName, albumName);
+
+  return matchingAssetIds[0] ?? (await getAlbumPhotoAssets(createdAlbum))[0]?.id ?? null;
 }
 
 async function isMediaLibraryAssetAvailable(assetId: string) {
@@ -2856,30 +2927,155 @@ async function isMediaLibraryAssetAvailable(assetId: string) {
   }
 }
 
+async function findMediaLibraryAssetIdsByFileName(fileName: string, siteName?: string | null) {
+  const albumNames = siteName ? [sanitizeGalleryAlbumName(siteName)] : undefined;
+  const albums = albumNames
+    ? (await Promise.all(albumNames.map((albumName) => MediaLibrary.getAlbumAsync(albumName).catch(() => null))))
+      .filter((album): album is MediaLibrary.Album => Boolean(album))
+    : await MediaLibrary.getAlbumsAsync({ includeSmartAlbums: false }).catch(() => []);
+
+  if (albums.length === 0) {
+    return [];
+  }
+
+  const matchedIds: string[] = [];
+
+  for (const album of albums) {
+    const assets = await getAlbumPhotoAssets(album);
+    assets.forEach((asset) => {
+      if (asset.filename === fileName) {
+        matchedIds.push(asset.id);
+      }
+    });
+  }
+
+  return matchedIds;
+}
+
+async function getPhotoMediaAssetIdsForDelete(photo: PhotoRecord) {
+  const assetIds = new Set<string>();
+  const storedAssetId = getPhotoMediaAssetId(photo);
+
+  if (storedAssetId) {
+    assetIds.add(storedAssetId);
+  }
+
+  const matchedAssetIds = await findMediaLibraryAssetIdsByFileName(photo.fileName, getPhotoRecordSiteName(photo)).catch((error: unknown) => {
+    console.warn('Failed to find photo assets by file name.', error);
+    return [];
+  });
+
+  matchedAssetIds.forEach((assetId) => assetIds.add(assetId));
+
+  return [...assetIds];
+}
+
+async function deleteSiteAlbumIfEmpty(siteName: string | null) {
+  if (!siteName) {
+    return;
+  }
+
+  const album = await MediaLibrary.getAlbumAsync(sanitizeGalleryAlbumName(siteName)).catch(() => null);
+
+  if (!album) {
+    return;
+  }
+
+  const page = await MediaLibrary.getAssetsAsync({
+    album,
+    first: 1,
+    mediaType: MediaLibrary.MediaType.photo,
+  });
+
+  if (page.assets.length === 0) {
+    await MediaLibrary.deleteAlbumsAsync([album], true);
+  }
+}
+
+async function deletePhotoFromAppAndDevice(photo: PhotoRecord) {
+  const mediaAssetIds = await getPhotoMediaAssetIdsForDelete(photo);
+  const siteName = getPhotoRecordSiteName(photo);
+
+  if (mediaAssetIds.length > 0) {
+    await MediaLibrary.deleteAssetsAsync(mediaAssetIds);
+  }
+
+  if (photo.fileUri.startsWith('file://')) {
+    await FileSystem.deleteAsync(photo.fileUri, { idempotent: true });
+  }
+
+  await deleteSiteAlbumIfEmpty(siteName).catch((error: unknown) => {
+    console.warn('Failed to delete empty site album.', error);
+  });
+}
+
 async function reconcilePhotoRecordsWithDeviceLibrary(records: PhotoRecord[]) {
-  const validRecords: PhotoRecord[] = [];
+  const albums = await MediaLibrary.getAlbumsAsync({ includeSmartAlbums: false }).catch((error: unknown) => {
+    console.warn('Failed to scan device albums.', error);
+    return null;
+  });
+
+  if (!albums) {
+    return records;
+  }
+
+  const galleryPhotosByFileName = new Map<string, { asset: MediaLibrary.Asset; albumTitle: string }>();
+  const knownSiteNames = new Set(
+    records
+      .map(getPhotoRecordSiteName)
+      .filter((siteName): siteName is string => Boolean(siteName)),
+  );
+
+  for (const album of albums) {
+    const assets = await getAlbumPhotoAssets(album);
+
+    if (assets.length === 0 && knownSiteNames.has(album.title)) {
+      await MediaLibrary.deleteAlbumsAsync([album], true).catch((error: unknown) => {
+        console.warn('Failed to delete empty known site album.', error);
+      });
+      continue;
+    }
+
+    assets.forEach((asset) => {
+      if (!isModooPhotoFileName(asset.filename) || galleryPhotosByFileName.has(asset.filename)) {
+        return;
+      }
+
+      galleryPhotosByFileName.set(asset.filename, {
+        asset,
+        albumTitle: album.title,
+      });
+    });
+  }
+
   const staleRecords: PhotoRecord[] = [];
+  const existingFileNames = new Set<string>();
 
   for (const photo of records) {
+    if (!isModooPhotoFileName(photo.fileName)) {
+      existingFileNames.add(photo.fileName);
+      continue;
+    }
+
+    const galleryPhoto = galleryPhotosByFileName.get(photo.fileName);
+
+    if (!galleryPhoto) {
+      staleRecords.push(photo);
+      continue;
+    }
+
+    if (!photo.fileUri.startsWith('file://')) {
+      existingFileNames.add(photo.fileName);
+      continue;
+    }
+
     const fileInfo = await FileSystem.getInfoAsync(photo.fileUri);
     if (!fileInfo.exists) {
       staleRecords.push(photo);
       continue;
     }
 
-    const assetId = getPhotoMediaAssetId(photo);
-
-    if (!assetId) {
-      validRecords.push(photo);
-      continue;
-    }
-
-    const existsInDeviceLibrary = await isMediaLibraryAssetAvailable(assetId);
-    if (existsInDeviceLibrary) {
-      validRecords.push(photo);
-    } else {
-      staleRecords.push(photo);
-    }
+    existingFileNames.add(photo.fileName);
   }
 
   if (staleRecords.length > 0) {
@@ -2894,7 +3090,38 @@ async function reconcilePhotoRecordsWithDeviceLibrary(records: PhotoRecord[]) {
     });
   }
 
-  return validRecords;
+  for (const [fileName, galleryPhoto] of galleryPhotosByFileName.entries()) {
+    if (existingFileNames.has(fileName)) {
+      continue;
+    }
+
+    const boardKey = getDocumentScreenFromPhotoFileName(fileName);
+    const siteName = getSiteNameFromPhotoFileName(fileName) ?? galleryPhoto.albumTitle;
+
+    if (!boardKey) {
+      continue;
+    }
+
+    await savePhotoRecord({
+      boardKey,
+      photoScreenKey: PHOTO_SCREEN_BY_DOCUMENT[boardKey],
+      siteName,
+      fileName,
+      fileUri: galleryPhoto.asset.uri,
+      width: galleryPhoto.asset.width,
+      height: galleryPhoto.asset.height,
+      metadata: {
+        syncedFromGallery: true,
+        galleryAlbumTitle: galleryPhoto.albumTitle,
+        mediaLibraryAssetId: galleryPhoto.asset.id,
+      },
+      createdAt: new Date(galleryPhoto.asset.creationTime || Date.now()).toISOString(),
+    }).catch((error: unknown) => {
+      console.warn('Failed to save synced gallery photo record.', error);
+    });
+  }
+
+  return loadPhotoRecords();
 }
 
 export default function App() {
@@ -2982,11 +3209,13 @@ export default function App() {
       .then(() => seedDefaultRecentRecordsIfNeeded());
 
     Promise.all([minimumLoading, initializeStorage])
+      .then(() => enforceStartupPermissions())
       .catch((error: unknown) => {
         console.error('Failed to initialize app database.', error);
+        return false;
       })
-      .finally(() => {
-        if (isMounted) {
+      .then((canStart) => {
+        if (isMounted && canStart) {
           setActiveScreen(AFTER_LOADING_SCREEN);
         }
       });
@@ -2994,17 +3223,6 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [activeScreen]);
-
-  useEffect(() => {
-    if (activeScreen === 'loading') {
-      return;
-    }
-
-    void showInitialPermissionIntroIfNeeded()
-      .catch((error: unknown) => {
-        console.error('Failed to show initial permission intro.', error);
-      });
   }, [activeScreen]);
 
   useEffect(() => {
@@ -3035,22 +3253,48 @@ export default function App() {
     height: pressableHeight * scaleValue,
   });
   const requestPermissionsWithIntro = async () => {
-    const permissions = await requestCapturePermissions();
-    return permissions.camera.granted && Boolean(permissions.mediaLibrary?.granted);
+    const cameraPermission = await requestCameraPermission();
+    return cameraPermission.granted;
   };
   const showPermissionRequiredAlert = () => {
     Alert.alert('권한 설정 필요', PERMISSION_REQUIRED_MESSAGE);
   };
-  const ensureCapturePermissions = async () => {
+  const ensureCameraPermission = async () => {
     const permissions = await getCapturePermissions();
 
     if (hasRequiredCapturePermissions(permissions)) {
       return true;
     }
 
+    const cameraPermission = await requestCameraPermission();
+
+    if (cameraPermission.granted) {
+      return true;
+    }
+
     showPermissionRequiredAlert();
     return false;
   };
+  const ensureMediaLibraryPermission = async () => {
+    const permissions = await getCapturePermissions();
+
+    if (permissions.mediaLibrary?.granted) {
+      return true;
+    }
+
+    const mediaLibraryPermission = await requestMediaLibraryPermission();
+
+    if (mediaLibraryPermission?.granted) {
+      return true;
+    }
+
+    showPermissionRequiredAlert();
+    return false;
+  };
+  const ensureCapturePermissions = async () => (
+    await ensureCameraPermission()
+    && await ensureMediaLibraryPermission()
+  );
   const showInitialPermissionIntroIfNeeded = async () => {
     if (permissionIntroHandled.current) {
       return;
@@ -3082,6 +3326,101 @@ export default function App() {
         },
       },
     ]);
+  };
+  const showStartupPermissionExitAlert = (message: string) => {
+    Alert.alert('권한 필요', message, [
+      {
+        text: '확인',
+        onPress: () => BackHandler.exitApp(),
+      },
+    ], { cancelable: false });
+  };
+  const requestAllStartupPermissions = async () => {
+    const cameraPermission = await requestCameraPermission();
+    if (!cameraPermission.granted) {
+      return {
+        granted: false,
+        blocked: cameraPermission.canAskAgain === false,
+      };
+    }
+
+    const mediaLibraryPermission = await requestMediaLibraryPermission();
+
+    return {
+      granted: Boolean(mediaLibraryPermission?.granted),
+      blocked: mediaLibraryPermission?.canAskAgain === false,
+    };
+  };
+  const enforceStartupPermissions = async () => {
+    if (permissionIntroHandled.current) {
+      return hasRequiredCapturePermissions(await getCapturePermissions());
+    }
+
+    permissionIntroHandled.current = true;
+    const permissions = await getCapturePermissions();
+
+    if (hasRequiredCapturePermissions(permissions)) {
+      return true;
+    }
+
+    return new Promise<boolean>((resolve) => {
+      Alert.alert('권한 안내', STARTUP_PERMISSION_INTRO_MESSAGE, [
+        {
+          text: '확인',
+          onPress: () => {
+            void requestAllStartupPermissions()
+              .then(async (result) => {
+                await saveAppSetting(PERMISSION_INTRO_SETTING_KEY, 'true');
+
+                if (result.granted) {
+                  resolve(true);
+                  return;
+                }
+
+                showStartupPermissionExitAlert(
+                  result.blocked
+                    ? STARTUP_PERMISSION_BLOCKED_MESSAGE
+                    : STARTUP_PERMISSION_DENIED_MESSAGE,
+                );
+                resolve(false);
+              })
+              .catch((error: unknown) => {
+                console.error('Failed to request startup permissions.', error);
+                showStartupPermissionExitAlert(STARTUP_PERMISSION_BLOCKED_MESSAGE);
+                resolve(false);
+              });
+          },
+        },
+      ], { cancelable: false });
+    });
+  };
+  const ensureStartupCameraPermission = async () => {
+    const permissions = await getCapturePermissions();
+
+    if (permissions.camera.granted) {
+      return true;
+    }
+
+    showStartupPermissionExitAlert(
+      permissions.camera.canAskAgain === false
+        ? STARTUP_PERMISSION_BLOCKED_MESSAGE
+        : STARTUP_PERMISSION_DENIED_MESSAGE,
+    );
+    return false;
+  };
+  const ensureStartupCapturePermissions = async () => {
+    const permissions = await getCapturePermissions();
+
+    if (hasRequiredCapturePermissions(permissions)) {
+      return true;
+    }
+
+    showStartupPermissionExitAlert(
+      permissions.camera.canAskAgain === false || permissions.mediaLibrary?.canAskAgain === false
+        ? STARTUP_PERMISSION_BLOCKED_MESSAGE
+        : STARTUP_PERMISSION_DENIED_MESSAGE,
+    );
+    return false;
   };
   const heroBackgroundAnimatedStyle = useAnimatedStyle(() => ({
     opacity: heroBackgroundOpacity.value,
@@ -3304,17 +3643,31 @@ export default function App() {
 
     loadBoardDraft(activeDocumentScreen)
       .then((draft) => {
+        const todayDateLabel = getTodayBoardDateLabel();
+        const valuesWithTodayDate = {
+          ...draft.values,
+          date: todayDateLabel,
+        };
+
         if (isMounted) {
           setDraftValuesByScreen((previous) => ({
             ...previous,
             [activeDocumentScreen]: {
-              ...draft.values,
+              ...valuesWithTodayDate,
               ...previous[activeDocumentScreen],
+              date: todayDateLabel,
             },
           }));
           if (draft.values.siteName) {
             setSelectedSiteName(draft.values.siteName);
           }
+        }
+
+        if (draft.values.date !== todayDateLabel) {
+          void saveBoardDraft(activeDocumentScreen, valuesWithTodayDate, draft.selectedFieldKey)
+            .catch((error: unknown) => {
+              console.error('Failed to update board draft date.', error);
+            });
         }
       })
       .catch((error: unknown) => {
@@ -3432,17 +3785,6 @@ export default function App() {
       isMounted = false;
     };
   }, [activeDocumentScreen]);
-
-  useEffect(() => {
-    if (!isPhotoScreenKey(activeScreen)) {
-      return;
-    }
-
-    void requestCapturePermissions()
-      .catch((error: unknown) => {
-        console.error('Failed to request capture permissions.', error);
-      });
-  }, [activeScreen]);
 
   useEffect(() => {
     if (!isPhotoScreenKey(activeScreen)) {
@@ -3589,7 +3931,7 @@ export default function App() {
   const openScreenFromDocument = (screenKey: ActiveScreenKey) => {
     void (async () => {
       if (screenKey === 'album') {
-        const hasPermissions = await ensureCapturePermissions();
+        const hasPermissions = await ensureStartupCapturePermissions();
         if (!hasPermissions) {
           return;
         }
@@ -3600,13 +3942,17 @@ export default function App() {
       if (activeDocumentScreen) {
         setLastDocumentScreen(activeDocumentScreen);
       }
+      if (screenKey === 'album' && activeDocumentScreen) {
+        const currentSiteName = (draftValuesByScreen[activeDocumentScreen]?.siteName ?? selectedSiteName ?? '').trim();
+        setAlbumSiteNameFilter(currentSiteName || null);
+      }
       setActiveScreen(screenKey);
     })();
   };
   const openPhotoScreen = (screenKey: DocumentScreenKey) => {
     void (async () => {
-      const hasPermissions = await ensureCapturePermissions();
-      if (!hasPermissions) {
+      const hasCameraPermission = await ensureStartupCameraPermission();
+      if (!hasCameraPermission) {
         return;
       }
 
@@ -3618,7 +3964,7 @@ export default function App() {
   };
   const openAlbumScreen = (resetSiteFilter = true) => {
     void (async () => {
-      const hasPermissions = await ensureCapturePermissions();
+      const hasPermissions = await ensureStartupCapturePermissions();
       if (!hasPermissions) {
         return;
       }
@@ -3756,7 +4102,7 @@ export default function App() {
       return;
     }
 
-    const hasPermissions = await ensureCapturePermissions();
+    const hasPermissions = await ensureStartupCapturePermissions();
     if (!hasPermissions) {
       return;
     }
@@ -3795,6 +4141,15 @@ export default function App() {
       }
 
       const photoSiteName = selectedSiteName ?? draftValuesByScreen[boardKey]?.siteName ?? null;
+      const syncedPhotosBeforeSave = await loadPhotoRecords()
+        .then((records) => reconcilePhotoRecordsWithDeviceLibrary(records))
+        .catch((error: unknown) => {
+          console.warn('Failed to sync photos before capture save.', error);
+          return null;
+        });
+      if (syncedPhotosBeforeSave) {
+        setAlbumPhotoRecords(syncedPhotosBeforeSave);
+      }
       const fileName = await createPhotoFileName(DOCUMENT_SCREENS[boardKey].title, photoSiteName);
       const photosDirectory = `${FileSystem.documentDirectory ?? ''}modoo/`;
       const fileUri = `${photosDirectory}${fileName}`;
@@ -3808,7 +4163,7 @@ export default function App() {
       let savedToDeviceLibrary = true;
       let mediaLibraryAssetId: string | null = null;
       try {
-        mediaLibraryAssetId = await savePhotoToModooAlbum(fileUri);
+        mediaLibraryAssetId = await savePhotoToSiteAlbum(fileUri, photoSiteName, fileName);
       } catch (mediaLibraryError: unknown) {
         savedToDeviceLibrary = false;
         console.warn('Saved photo internally, but could not save it to the device library.', mediaLibraryError);
@@ -3829,6 +4184,7 @@ export default function App() {
           sourceUri: capturedPhotoUri,
           savedToDeviceLibrary,
           mediaLibraryAssetId,
+          galleryAlbumTitle: sanitizeGalleryAlbumName(photoSiteName),
         },
       });
       const updatedPhotos = await loadPhotoRecords(boardKey);
@@ -4040,13 +4396,9 @@ export default function App() {
 
     void deletePhotoRecords([photoToDelete.id])
       .then(async () => {
-        const mediaAssetId = getPhotoMediaAssetId(photoToDelete);
-        if (mediaAssetId) {
-          await MediaLibrary.deleteAssetsAsync([mediaAssetId]).catch((error: unknown) => {
-            console.warn('Failed to delete photo from device library.', error);
-          });
-        }
-        await FileSystem.deleteAsync(photoToDelete.fileUri, { idempotent: true });
+        await deletePhotoFromAppAndDevice(photoToDelete).catch((error: unknown) => {
+          console.warn('Failed to delete photo from app storage or device library.', error);
+        });
       })
       .catch((error: unknown) => {
         console.error('Failed to delete selected photo.', error);
@@ -4159,19 +4511,11 @@ export default function App() {
 
           void deletePhotoRecords(selectedIds)
             .then(async () => {
-              const mediaAssetIds = photosToDelete
-                .map(getPhotoMediaAssetId)
-                .filter((assetId): assetId is string => Boolean(assetId));
-
-              if (mediaAssetIds.length > 0) {
-                await MediaLibrary.deleteAssetsAsync(mediaAssetIds).catch((error: unknown) => {
-                  console.warn('Failed to delete selected photos from device library.', error);
-                });
-              }
-
               await Promise.all(
-                photosToDelete.map((photo) => FileSystem.deleteAsync(photo.fileUri, { idempotent: true }))
-              );
+                photosToDelete.map((photo) => deletePhotoFromAppAndDevice(photo))
+              ).catch((error: unknown) => {
+                console.warn('Failed to delete selected photos from app storage or device library.', error);
+              });
             })
             .catch((error: unknown) => {
               console.error('Failed to delete selected album photos.', error);
@@ -4654,7 +4998,7 @@ export default function App() {
   if (activeScreen === 'siteSelect') {
     const albumButtonX = (BOARD_WIDTH - PRIMARY_ACTION_BUTTON_WIDTH) / 2;
     const siteSelectCapsuleWidth = getMaxPickerListCapsuleWidth(
-      ['\uC804\uCCB4\uBCF4\uAE30', ...siteNames],
+      siteNames.length > 0 ? siteNames : [''],
       SITE_SELECT_FIXED_CAPSULE_WIDTH,
     );
     const siteSelectCapsuleHeight = SITE_SELECT_FIXED_CAPSULE_HEIGHT;
@@ -4710,26 +5054,6 @@ export default function App() {
               { paddingBottom: SITE_SELECT_CAPSULE_ROW_GAP * qualityScale },
             ]}
             showsVerticalScrollIndicator={false}>
-            <Pressable
-              style={[
-                  styles.siteSelectCapsulePressable,
-                  {
-                  width: siteSelectCapsuleWidth * qualityScale,
-                  height: siteSelectCapsuleHeight * qualityScale,
-                  marginBottom: SITE_SELECT_CAPSULE_ROW_GAP * qualityScale,
-                },
-              ]}
-              onPress={() => {
-                setSelectedSiteName(null);
-                openAlbumScreen();
-              }}>
-              <Svg width="100%" height="100%" viewBox={`0 0 ${siteSelectCapsuleWidth} ${siteSelectCapsuleHeight}`}>
-                <ListButtonRect width={siteSelectCapsuleWidth} height={siteSelectCapsuleHeight} radius={10} strokeWidth={1} />
-                <SvgText x={siteSelectCapsuleWidth / 2} y={siteSelectCapsuleHeight / 2} fill="#000000" fontSize={16} fontWeight="700" textAnchor="middle" alignmentBaseline="central">
-                  {'\uC804\uCCB4\uBCF4\uAE30'}
-                </SvgText>
-              </Svg>
-            </Pressable>
             {siteNames.map((siteName) => (
               <Pressable
                 key={`site-name-pressable-${siteName}`}
