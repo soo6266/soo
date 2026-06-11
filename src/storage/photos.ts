@@ -23,6 +23,7 @@ export type NewPhotoRecord = {
   width?: number | null;
   height?: number | null;
   metadata?: Record<string, unknown> | null;
+  createdAt?: string;
 };
 
 type PhotoRecordRow = {
@@ -113,7 +114,7 @@ export async function createPhotoFileName(
 
 export async function savePhotoRecord(photo: NewPhotoRecord) {
   const database = await getAppDatabaseAsync();
-  const createdAt = nowIsoString();
+  const createdAt = photo.createdAt ?? nowIsoString();
 
   await database.runAsync(
     `INSERT INTO photos (
