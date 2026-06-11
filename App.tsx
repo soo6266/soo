@@ -550,6 +550,7 @@ const NOTICE_WEBVIEW_TOP = BOARD_SELECT_TITLE_AREA_BOTTOM;
 const NOTICE_WEBVIEW_BOTTOM = BOARD_SELECT_HOME_DIVIDER_Y;
 const NOTICE_WEBVIEW_ERROR_MESSAGE = '안내사항을 불러오지 못했습니다. 인터넷연결을 확인해 주세요';
 const PERMISSION_INTRO_SETTING_KEY = 'permission_intro_shown';
+const MANAGED_PHOTOS_NOTICE_SETTING_KEY = 'managed_photos_notice_shown';
 const PERMISSION_INTRO_MESSAGE = [
   '사진 촬영과 저장을 위해 권한이 필요합니다.',
   '',
@@ -565,6 +566,7 @@ const MODOO_ALBUM_REQUIRED_MESSAGE = '저장할 폴더가 생성되지 않습니
 const STARTUP_PERMISSION_INTRO_MESSAGE = '모두의공사(보드판)은 사진 촬영, 저장, 앨범 관리를 위해 권한이 필요합니다.';
 const STARTUP_PERMISSION_DENIED_MESSAGE = '권한 거부 시 앱을 실행할 수 없습니다.';
 const STARTUP_PERMISSION_BLOCKED_MESSAGE = '필수 권한이 허용되지 않아 앱을 실행할 수 없습니다. 휴대폰 설정에서 권한을 허용한 뒤 다시 실행해 주세요.';
+const MANAGED_PHOTOS_NOTICE_MESSAGE = '모두의 공사(보드판) 앱은 앱에서 저장한 사진만 관리합니다.';
 const SITE_SELECT_FILTER_BUTTON = {
   x: 20,
   y: BOARD_PICKER_TITLE_AREA_BOTTOM + 10,
@@ -2925,24 +2927,7 @@ async function savePhotoToSiteAlbum(fileUri: string, siteName: string | null | u
     console.warn('Failed to create site album with local uri.', error);
   }
 
-  const fallbackAsset = await MediaLibrary.createAssetAsync(fileUri);
-  let fallbackAlbum: MediaLibrary.Album;
-  try {
-    fallbackAlbum = await MediaLibrary.createAlbumAsync(albumName, fallbackAsset, false);
-  } catch (error) {
-    await MediaLibrary.deleteAssetsAsync([fallbackAsset.id]).catch((deleteError: unknown) => {
-      console.warn('Failed to delete fallback asset after album creation failed.', deleteError);
-    });
-    throw error;
-  }
-  const fallbackAlbumAssets = await getAlbumPhotoAssets(fallbackAlbum);
-  const fallbackAssetId = fallbackAlbumAssets.find((asset) => asset.filename === fileName)?.id ?? fallbackAsset.id;
-
-  if (!fallbackAssetId) {
-    throw new Error('Created site album, but saved asset was not found.');
-  }
-
-  return fallbackAssetId;
+  throw new Error('Could not save photo directly to the site album.');
 }
 
 async function isMediaLibraryAssetAvailable(assetId: string) {
@@ -3237,6 +3222,13 @@ export default function App() {
 
     Promise.all([minimumLoading, initializeStorage])
       .then(() => enforceStartupPermissions())
+      .then(async (canStart) => {
+        if (canStart) {
+          await showManagedPhotosNoticeIfNeeded();
+        }
+
+        return canStart;
+      })
       .catch((error: unknown) => {
         console.error('Failed to initialize app database.', error);
         return false;
@@ -3416,6 +3408,28 @@ export default function App() {
                 showStartupPermissionExitAlert(STARTUP_PERMISSION_BLOCKED_MESSAGE);
                 resolve(false);
               });
+          },
+        },
+      ], { cancelable: false });
+    });
+  };
+  const showManagedPhotosNoticeIfNeeded = async () => {
+    const noticeShown = await loadAppSetting(MANAGED_PHOTOS_NOTICE_SETTING_KEY);
+
+    if (noticeShown === 'true') {
+      return;
+    }
+
+    return new Promise<void>((resolve) => {
+      Alert.alert('안내', MANAGED_PHOTOS_NOTICE_MESSAGE, [
+        {
+          text: '확인',
+          onPress: () => {
+            void saveAppSetting(MANAGED_PHOTOS_NOTICE_SETTING_KEY, 'true')
+              .catch((error: unknown) => {
+                console.error('Failed to save managed photos notice state.', error);
+              })
+              .finally(resolve);
           },
         },
       ], { cancelable: false });
@@ -3954,6 +3968,14 @@ export default function App() {
   const showAdRemovePreparingAlert = () => {
     Alert.alert('업데이트중', '광고 제거 결제 기능을 준비중입니다.', [{ text: '확인' }]);
   };
+  const getCurrentSiteNameForScreen = (screenKey: DocumentScreenKey) => {
+    const editingSiteName = selectedInputField?.screenKey === screenKey && selectedInputField.fieldKey === 'siteName';
+    return (
+      editingSiteName
+        ? inputValue
+        : draftValuesByScreen[screenKey]?.siteName ?? selectedSiteName ?? ''
+    ).trim();
+  };
   const openScreenFromDocument = (screenKey: ActiveScreenKey) => {
     void (async () => {
       if (screenKey === 'album') {
@@ -3969,7 +3991,7 @@ export default function App() {
         setLastDocumentScreen(activeDocumentScreen);
       }
       if (screenKey === 'album' && activeDocumentScreen) {
-        const currentSiteName = (draftValuesByScreen[activeDocumentScreen]?.siteName ?? selectedSiteName ?? '').trim();
+        const currentSiteName = getCurrentSiteNameForScreen(activeDocumentScreen);
         setAlbumSiteNameFilter(currentSiteName || null);
       }
       setActiveScreen(screenKey);
@@ -4415,12 +4437,7 @@ export default function App() {
       detailDeleteToastTimer.current = null;
     }, 2000);
   };
-  const deleteSelectedPhoto = () => {
-    if (!selectedPhotoRecord) {
-      return;
-    }
-
-    const photoToDelete = selectedPhotoRecord;
+  const runSelectedPhotoDelete = (photoToDelete: PhotoRecord) => {
     setSelectedPhotoRecord(null);
     setSelectedAlbumDisplayPhoto(null);
     setAlbumPhotoRecords((previous) => previous.filter((photo) => photo.id !== photoToDelete.id));
@@ -4436,6 +4453,30 @@ export default function App() {
       .catch((error: unknown) => {
         console.error('Failed to delete selected photo.', error);
       });
+  };
+  const deleteSelectedPhoto = () => {
+    const photoToDelete = selectedPhotoRecord;
+
+    if (!photoToDelete) {
+      return;
+    }
+
+    Alert.alert('사진 삭제', '사진을 삭제하겠습니다.', [
+      {
+        text: '취소',
+        style: 'cancel',
+        onPress: () => {
+          setSelectedPhotoRecord(null);
+          setSelectedAlbumDisplayPhoto(null);
+          setActiveScreen('album');
+        },
+      },
+      {
+        text: '확인',
+        style: 'destructive',
+        onPress: () => runSelectedPhotoDelete(photoToDelete),
+      },
+    ]);
   };
   const shareSelectedPhoto = () => {
     if (!selectedPhotoRecord) {
@@ -4529,7 +4570,7 @@ export default function App() {
       return;
     }
 
-    Alert.alert('선택된 사진 삭제', '선택된 사진을 삭제하시겠습니까?', [
+    Alert.alert('선택된 사진 삭제', '선택된 사진을 삭제하겠습니다.', [
       { text: '취소', style: 'cancel' },
       {
         text: '확인',
