@@ -561,7 +561,7 @@ const PERMISSION_INTRO_MESSAGE = [
   '권한을 허용하지 않으면 촬영, 앨범, 저장 기능이 제한될 수 있습니다.',
 ].join('\n');
 const PERMISSION_REQUIRED_MESSAGE = '카메라 권한이 필요합니다. 사진/미디어 권한은 갤러리 저장과 앨범 기능에서 필요할 수 있습니다.';
-const MODOO_ALBUM_REQUIRED_MESSAGE = '갤러리 modoo 폴더를 생성하거나 사용할 수 없습니다. 사진/미디어 권한 설정을 확인해 주세요.';
+const MODOO_ALBUM_REQUIRED_MESSAGE = '저장할 폴더가 생성되지 않습니다.';
 const STARTUP_PERMISSION_INTRO_MESSAGE = '모두의공사(보드판)은 사진 촬영, 저장, 앨범 관리를 위해 권한이 필요합니다.';
 const STARTUP_PERMISSION_DENIED_MESSAGE = '권한 거부 시 앱을 실행할 수 없습니다.';
 const STARTUP_PERMISSION_BLOCKED_MESSAGE = '필수 권한이 허용되지 않아 앱을 실행할 수 없습니다. 휴대폰 설정에서 권한을 허용한 뒤 다시 실행해 주세요.';
@@ -2912,10 +2912,37 @@ async function savePhotoToSiteAlbum(fileUri: string, siteName: string | null | u
     return asset.id;
   }
 
-  const createdAlbum = await MediaLibrary.createAlbumAsync(albumName, undefined, false, fileUri);
-  const matchingAssetIds = await findMediaLibraryAssetIdsByFileName(fileName, albumName);
+  try {
+    const createdAlbum = await MediaLibrary.createAlbumAsync(albumName, undefined, false, fileUri);
+    const matchingAssetIds = await findMediaLibraryAssetIdsByFileName(fileName, albumName);
+    const createdAlbumAssets = await getAlbumPhotoAssets(createdAlbum);
+    const assetId = matchingAssetIds[0] ?? createdAlbumAssets.find((asset) => asset.filename === fileName)?.id ?? createdAlbumAssets[0]?.id;
 
-  return matchingAssetIds[0] ?? (await getAlbumPhotoAssets(createdAlbum))[0]?.id ?? null;
+    if (assetId) {
+      return assetId;
+    }
+  } catch (error) {
+    console.warn('Failed to create site album with local uri.', error);
+  }
+
+  const fallbackAsset = await MediaLibrary.createAssetAsync(fileUri);
+  let fallbackAlbum: MediaLibrary.Album;
+  try {
+    fallbackAlbum = await MediaLibrary.createAlbumAsync(albumName, fallbackAsset, false);
+  } catch (error) {
+    await MediaLibrary.deleteAssetsAsync([fallbackAsset.id]).catch((deleteError: unknown) => {
+      console.warn('Failed to delete fallback asset after album creation failed.', deleteError);
+    });
+    throw error;
+  }
+  const fallbackAlbumAssets = await getAlbumPhotoAssets(fallbackAlbum);
+  const fallbackAssetId = fallbackAlbumAssets.find((asset) => asset.filename === fileName)?.id ?? fallbackAsset.id;
+
+  if (!fallbackAssetId) {
+    throw new Error('Created site album, but saved asset was not found.');
+  }
+
+  return fallbackAssetId;
 }
 
 async function isMediaLibraryAssetAvailable(assetId: string) {
@@ -3771,7 +3798,6 @@ export default function App() {
     let isMounted = true;
 
     loadPhotoRecords(activeDocumentScreen)
-      .then((records) => reconcilePhotoRecordsWithDeviceLibrary(records))
       .then((records) => {
         if (isMounted) {
           setAlbumPhotoRecords(records);
@@ -3951,6 +3977,17 @@ export default function App() {
   };
   const openPhotoScreen = (screenKey: DocumentScreenKey) => {
     void (async () => {
+      const currentSiteName = (
+        selectedInputField?.screenKey === screenKey && selectedInputField.fieldKey === 'siteName'
+          ? inputValue
+          : draftValuesByScreen[screenKey]?.siteName
+      )?.trim() ?? '';
+
+      if (!currentSiteName) {
+        Alert.alert('현장명', '현장명을 입력하세요', [{ text: '확인' }]);
+        return;
+      }
+
       const hasCameraPermission = await ensureStartupCameraPermission();
       if (!hasCameraPermission) {
         return;
@@ -4141,15 +4178,6 @@ export default function App() {
       }
 
       const photoSiteName = selectedSiteName ?? draftValuesByScreen[boardKey]?.siteName ?? null;
-      const syncedPhotosBeforeSave = await loadPhotoRecords()
-        .then((records) => reconcilePhotoRecordsWithDeviceLibrary(records))
-        .catch((error: unknown) => {
-          console.warn('Failed to sync photos before capture save.', error);
-          return null;
-        });
-      if (syncedPhotosBeforeSave) {
-        setAlbumPhotoRecords(syncedPhotosBeforeSave);
-      }
       const fileName = await createPhotoFileName(DOCUMENT_SCREENS[boardKey].title, photoSiteName);
       const photosDirectory = `${FileSystem.documentDirectory ?? ''}modoo/`;
       const fileUri = `${photosDirectory}${fileName}`;
@@ -4160,14 +4188,19 @@ export default function App() {
         to: fileUri,
       });
 
-      let savedToDeviceLibrary = true;
       let mediaLibraryAssetId: string | null = null;
       try {
         mediaLibraryAssetId = await savePhotoToSiteAlbum(fileUri, photoSiteName, fileName);
       } catch (mediaLibraryError: unknown) {
-        savedToDeviceLibrary = false;
-        console.warn('Saved photo internally, but could not save it to the device library.', mediaLibraryError);
-        Alert.alert('권한 설정 필요', MODOO_ALBUM_REQUIRED_MESSAGE);
+        console.warn('Could not save photo to the site album.', mediaLibraryError);
+        Alert.alert('사진 저장 실패', MODOO_ALBUM_REQUIRED_MESSAGE, [{ text: '확인' }]);
+      }
+
+      if (!mediaLibraryAssetId) {
+        await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch((deleteError: unknown) => {
+          console.warn('Failed to remove unsaved photo file.', deleteError);
+        });
+        return;
       }
 
       await savePhotoRecord({
@@ -4182,7 +4215,7 @@ export default function App() {
           captureMethod: 'view-shot',
           cameraSourceUri: cameraPhoto.uri,
           sourceUri: capturedPhotoUri,
-          savedToDeviceLibrary,
+          savedToDeviceLibrary: true,
           mediaLibraryAssetId,
           galleryAlbumTitle: sanitizeGalleryAlbumName(photoSiteName),
         },
